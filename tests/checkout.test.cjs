@@ -52,8 +52,8 @@ const client = {
         ORDER BY b.rowid DESC LIMIT 5`).all(params.p_audit,params.p_account,+params.p_live);
       return {data};
     }
-    assert.ok(["hvac_checkout_step","hvac_payment_event"].includes(name));
-    const stage=({reserve:"reserve",rotate:"reserve",bind:"save",release:"release",paid:"pay",failed:"save"})[params.p_action??params.p_kind];
+    assert.ok(["hvac_checkout_step","hvac_checkout_read","hvac_payment_event"].includes(name));
+    const stage=name==="hvac_checkout_read"?params.p_action:({reserve:"reserve",rotate:"reserve",bind:"save",release:"release",paid:"pay",failed:"save"})[params.p_action??params.p_kind];
     if(failure==="unique_race" && stage==="save")return {error:{code:"23505"}};
     if(failure==="throw" || failure==="lookup" || failure===stage)return {error:Error(token)};
     const before=row().is_paid;
@@ -72,7 +72,7 @@ class MockStripe {
     retrieve: async (sid, options) => {
       if (failure === "retrieve") throw new Error(token);
       const session = sessions.get(sid);
-      if (session.payment_intent && !options?.expand?.includes("payment_intent"))
+      if (session.payment_intent && typeof session.payment_intent==="object" && !options?.expand?.includes("payment_intent"))
         return {...session, payment_intent: session.payment_intent.id};
       return session;
     },
@@ -172,8 +172,9 @@ test("static schema parity only and legacy paid re-entry", async () => {
   const history=readFileSync("supabase/migrations/20261227_checkout_ledger.sql","utf8");
   const upgrade=readFileSync("supabase/migrations/20261228_review_shape_upgrade.sql","utf8");
   const recovery = readFileSync("supabase/migrations/20261229_checkout_reconciliation.sql","utf8");
-  assert.ok(schema.endsWith(migration + timing + asyncFailure + review + unique + history + upgrade + recovery));
-  for (const text of [migration,timing,asyncFailure,review,unique,history,upgrade,recovery]) assert.match(text,/^BEGIN;[\s\S]*COMMIT;\s*$/);
+  const pending=readFileSync("supabase/migrations/20261230_checkout_pending.sql","utf8");
+  assert.ok(schema.endsWith(migration + timing + asyncFailure + review + unique + history + upgrade + recovery + pending));
+  for (const text of [migration,timing,asyncFailure,review,unique,history,upgrade,recovery,pending]) assert.match(text,/^BEGIN;[\s\S]*COMMIT;\s*$/);
   assert.deepEqual(await (await start("b".repeat(48))).json(),{paid:true});
   assert.equal(calls.length,0);
 });
@@ -273,19 +274,68 @@ test("concurrent start, open reuse, simultaneous deliveries, price snapshot and 
   assert.equal(sessions.size,1);
 });
 
-test("only confirmed expired unpaid checkouts can be replaced", async () => {
+for(const intent of [null,"pi_waiting"]){
+  test("checkout observes complete/unpaid before apparent expiry, intent="+intent, async () => {
+    await start();
+    const old=paid();
+    const session=sessions.get(old.id);
+    Object.assign(session,{status:"complete",payment_intent:intent});
+    const result=await start();
+    assert.equal(result.status,409);
+    assert.equal((await result.json()).url,undefined);
+    assert.equal(result.headers.get("set-cookie"),null);
+    assert.equal(records("facts").filter(f=>f.kind==="pending").length,1);
+    assert.equal(records("checkout_reads").length,0);
+    for(const status of ["expired","open"]){
+      Object.assign(session,{status,payment_intent:null});
+      assert.equal((await start()).status,409);
+      assert.equal(row().stripe_session_id,old.id);
+    }
+    assert.equal(calls.length,1);
+    assert.equal(records("payments").length,0);
+    delete env.ENABLE_STRIPE_PAYMENTS;
+    assert.equal((await send(old,successType)).status,200);
+    assert.equal(writes,1);
+    assert.ok(records("facts").some(f=>f.kind==="pending"));
+  });
+}
+
+for(const fault of ["pending","pending_rollback","pending_lost","pending_error_after_commit"]){
+  test("failed pending observation holds retries after "+fault,async()=>{
+    await start();
+    const old=paid();
+    const session=sessions.get(old.id);
+    session.status="complete";
+    failure=fault;
+    const response=await start();
+    assert.equal(response.status,503);
+    assert.equal((await response.json()).url,undefined);
+    assert.equal(response.headers.get("set-cookie"),null);
+    const committed=fault==="pending_lost" || fault==="pending_error_after_commit";
+    assert.equal(records("checkout_reads").length,committed?0:1);
+    assert.equal(records("facts").some(f=>f.kind==="pending"),committed);
+    failure=null;
+    session.status="expired";
+    assert.equal((await start()).status,409);
+    assert.equal(calls.length,1);
+    assert.equal(row().stripe_session_id,old.id);
+    assert.equal((await send(old)).status,200);
+    assert.equal(writes,1);
+  });
+}
+
+test("failed read reservation cannot issue a URL or replace a session",async()=>{
   await start();
-  const old=paid();
-  const session=sessions.get(old.id);
-  session.status="complete";
-  assert.equal((await start()).status,409);
-  session.status="expired";
-  assert.equal((await start()).status,200);
-  assert.notEqual(row().stripe_session_id,old.id);
-  assert.equal((await send(old)).status,200);
-  assert.equal(writes,1);
-  await send(paid(),"checkout.session.async_payment_succeeded");
-  assert.equal(writes,1);
+  const old=row().stripe_session_id;
+  failure="begin";
+  for(const status of ["open","expired"]){
+    sessions.get(old).status=status;
+    const response=await start();
+    assert.equal(response.status,503);
+    assert.equal((await response.json()).url,undefined);
+  }
+  assert.equal(calls.length,1);
+  assert.equal(row().stripe_session_id,old);
 });
 
 test("retryable errors, safe responses and stable idempotency across failed persistence", async () => {
@@ -849,7 +899,7 @@ test("unrelated claims cannot create a review, and failed review writes must ret
   assert.equal(writes,0);
 });
 
-for(const outcome of ["complete","expired","fresh_url","retrieve","lost","lost_read","wrong_owner"]) {
+for(const outcome of ["complete","pending","pending_rollback","expired","fresh_url","retrieve","lost","lost_read","wrong_owner"]) {
   test("stale open create replay after failed save: "+outcome,async()=>{
     failure="save";
     assert.equal((await start()).status,503);
@@ -862,6 +912,10 @@ for(const outcome of ["complete","expired","fresh_url","retrieve","lost","lost_r
       current.payment_status="paid";
       current.payment_intent="pi_replay";
       current.url=null;
+    }
+    if(outcome.startsWith("pending")){
+      Object.assign(current,{status:"complete",payment_status:"unpaid",payment_intent:"pi_wait"});
+      if(outcome==="pending_rollback") failure=outcome;
     }
     if(outcome==="expired") current.status="expired";
     if(outcome==="retrieve") failure="retrieve";
@@ -879,11 +933,20 @@ for(const outcome of ["complete","expired","fresh_url","retrieve","lost","lost_r
       assert.equal(data.url,current.url);
       assert.notEqual(data.url,replay.url);
     } else {
-      assert.equal(response.status,["complete","expired","lost"].includes(outcome)?409:503);
+      assert.equal(response.status,["complete","pending","expired","lost"].includes(outcome)?409:503);
       assert.equal(data.url,undefined);
       assert.equal(response.cookies.get(utils.RETURN_COOKIE+id),undefined);
     }
     failure=null;
+    if(outcome.startsWith("pending")){
+      Object.assign(current,{status:"expired",payment_intent:null});
+      assert.equal((await start()).status,409);
+      assert.equal(calls.length,2);
+      assert.equal(records("attempts").length,1);
+      assert.equal(records("facts").some(f=>f.kind==="pending"),outcome==="pending");
+      assert.equal((await send(paid(),successType)).status,200);
+      assert.equal(writes,1);
+    }
     if(current.payment_status==="paid") {
       assert.equal((await send(current,successType)).status,200);
       assert.equal(writes,1);
@@ -1619,4 +1682,50 @@ test("both report views offer status when sales, failure or expiry hide the purc
       assert.doesNotMatch(html,/synthetic buy button/);
     }
   }
+});
+
+test("status pending rollback blocks contradictory expiry and permits verified recovery",async()=>{
+  const {session,intent}=await delayedSession();
+  failure="pending_rollback";
+  assert.equal((await statusRequest()).status,503);
+  const holds=records("checkout_reads");
+  assert.equal(holds.length,1);
+  failure=null;
+  Object.assign(session,{status:"expired",payment_intent:null});
+  assert.equal((await statusRequest()).status,409);
+  assert.deepEqual(records("checkout_reads"),holds);
+  assert.equal((await start()).status,409);
+  assert.equal(calls.length,1);
+  delete env.ENABLE_STRIPE_PAYMENTS;
+  Object.assign(intent,{status:"succeeded",amount_received:1500});
+  Object.assign(session,{status:"complete",payment_status:"paid",payment_intent:intent});
+  assert.equal((await statusRequest()).status,200);
+  assert.equal(writes,1);
+  assert.equal(records("bindings").length,1);
+});
+
+test("unavailable bound retrieval cannot rotate, then only a fresh expiry authorizes replacement",async()=>{
+  await start();
+  const previous=row();
+  sessions.get(previous.stripe_session_id).status="expired";
+  failure="retrieve";
+  const response=await start();
+  assert.equal(response.status,503);
+  assert.equal((await response.json()).url,undefined);
+  assert.equal(response.headers.get("set-cookie"),null);
+  assert.equal(calls.length,1);
+  assert.deepEqual(row(),previous);
+  failure=null;
+  assert.equal((await start()).status,200);
+  assert.equal(records("bindings").length,2);
+});
+
+test("wrong site pending response cannot supply a pending fact",async()=>{
+  await start();
+  const session=sessions.get(row().stripe_session_id);
+  Object.assign(session,{status:"complete",metadata:{site_id:"foreign",audit_id:id}});
+  assert.equal((await start()).status,503);
+  assert.equal(records("facts").some(f=>f.kind==="pending"),false);
+  assert.equal(records("checkout_reads").length,0);
+  assert.equal(row().is_paid,0);
 });

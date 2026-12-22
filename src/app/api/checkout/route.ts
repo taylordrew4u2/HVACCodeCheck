@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { sessionConflict, canPurchase, diagnostic, withinRetryWindow, matchesMode, salesConfig, priceCents, RETURN_COOKIE, RETURN_URL, signReturn, SITE, TTL } from "@/lib/checkout";
+import { sessionConflict, canPurchase, diagnostic, withinRetryWindow, readBoundSession, matchesMode, salesConfig, priceCents, RETURN_COOKIE, RETURN_URL, signReturn, SITE, TTL } from "@/lib/checkout";
 
 export const runtime = "nodejs";
 const fields = "id,is_paid,expires_at,checkout_reserved_at,checkout_failed_intent,stripe_session_id,checkout_attempt,checkout_amount,checkout_currency";
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
 
     function stopped(state: string) {
       if (state === "paid") return NextResponse.json({ paid: true });
-      if (state === "changed") return inProgress();
+      if (state === "changed" || state === "read_hold") return inProgress();
       if (state === "duplicate_binding") diagnostic("duplicate_binding");
       if (["review","conflict","duplicate_binding","uncertain","expired"].includes(state)) return review();
       return unavailable();
@@ -86,10 +86,7 @@ export async function POST(req: NextRequest) {
         return inProgress();
       const state = await step("inspect", current.checkout_attempt, current.stripe_session_id);
       if (state !== "eligible") return stopped(state);
-      const bound = await stripe.checkout.sessions.retrieve(current.stripe_session_id);
-      if (!matchesMode(bound, live) || bound.id !== current.stripe_session_id || bound.metadata?.site_id !== SITE ||
-          bound.metadata.audit_id !== current.id || bound.mode !== "payment" ||
-          bound.currency !== "usd" || bound.amount_total !== amount) return unavailable();
+      const bound = await readBoundSession(db, stripe, auditId, account, live, amount, current.stripe_session_id);
       return await release(bound, current.checkout_attempt);
     }
 
@@ -97,11 +94,7 @@ export async function POST(req: NextRequest) {
       if (!audit.checkout_attempt || await sessionConflict(db, auditId, audit.stripe_session_id)) return review();
       const state = await step("inspect", audit.checkout_attempt, audit.stripe_session_id);
       if (state !== "eligible") return stopped(state);
-      const previous = await stripe.checkout.sessions.retrieve(audit.stripe_session_id);
-      if (!matchesMode(previous, live) || previous.metadata?.site_id !== SITE || previous.metadata.audit_id !== audit.id ||
-          previous.id !== audit.stripe_session_id || previous.mode !== "payment" ||
-          previous.amount_total !== audit.checkout_amount || previous.currency !== audit.checkout_currency)
-        return unavailable();
+      const previous = await readBoundSession(db, stripe, auditId, account, live, amount, audit.stripe_session_id);
       if (previous.status === "open") return await release(previous, audit.checkout_attempt);
       // No failure snapshot proves finality. Only rotate a provider-expired,
       // unpaid session explicitly lacking a PaymentIntent and any failure marker.

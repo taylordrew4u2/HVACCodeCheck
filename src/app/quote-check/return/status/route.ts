@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
-import { diagnostic, matchesMode, reconciliationConfig, RETURN_COOKIE, returnId, SITE, UUID, validReturn } from "@/lib/checkout";
+import { diagnostic, readBoundSession, reconciliationConfig, RETURN_COOKIE, returnId, SITE, UUID, validReturn } from "@/lib/checkout";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -54,23 +54,20 @@ export async function POST(req: NextRequest) {
         const sid = row.session_id;
         if (typeof sid !== "string" || !sid || !Number.isSafeInteger(row.amount) ||
             row.amount <= 0 || row.currency !== "usd") throw new Error();
-        const session = await stripe.checkout.sessions.retrieve(sid, { expand: ["payment_intent"] });
-        if (!matchesMode(session, live) || session.id !== sid || session.metadata?.site_id !== SITE ||
-            session.metadata.audit_id !== audit.id || session.mode !== "payment" ||
-            session.amount_total !== row.amount || session.currency !== row.currency) throw new Error();
+        const session = await readBoundSession(db, stripe, audit.id, account, live, row.amount, sid, true);
         if (session.status !== "complete") continue;
         const intent = session.payment_intent;
         if (!intent || typeof intent === "string" || !/^pi_[A-Za-z0-9]+$/.test(intent.id) ||
             intent.amount !== row.amount || intent.currency !== row.currency) throw new Error();
         const pending = session.payment_status === "unpaid" && intent.status !== "succeeded";
-        if (!pending && (session.payment_status !== "paid" || intent.status !== "succeeded" ||
-            intent.amount_received !== row.amount)) throw new Error();
+        if (pending) continue; // Already persisted by readBoundSession.
+        if (session.payment_status !== "paid" || intent.status !== "succeeded" ||
+            intent.amount_received !== row.amount) throw new Error();
         const { data, error } = await db.rpc("hvac_payment_event", {
-          p_kind: pending ? "pending" : "paid", p_audit: audit.id, p_account: account, p_live: live,
+          p_kind: "paid", p_audit: audit.id, p_account: account, p_live: live,
           p_amount: row.amount, p_currency: row.currency, p_session: sid, p_intent: intent.id,
         });
         if (error) throw error;
-        if (pending && data === "pending") continue;
         if (data === "superseded_paid" || data === "additional_payment") diagnostic(data, sid);
         else if (data !== "fulfilled" && data !== "duplicate") throw new Error();
         paid = true;

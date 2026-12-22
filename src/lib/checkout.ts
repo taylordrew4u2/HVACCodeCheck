@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type Stripe from "stripe";
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { randomUUID, createHash, createHmac, timingSafeEqual } from "node:crypto";
 
 export const SITE = "hvaccodecheck.com";
 export const RETURN_URL = "https://hvaccodecheck.com/quote-check/return";
@@ -50,6 +50,45 @@ export function matchesMode(session: Stripe.Checkout.Session, live: boolean) {
   return session.object === "checkout.session" && session.livemode === live &&
     (intent == null || typeof intent === "string" ||
       (intent.object === "payment_intent" && intent.livemode === live));
+}
+
+// Commit the read hold before contacting Stripe. A failed pending write must
+// leave the hold in place, even if a subsequent snapshot contradicts this one.
+export async function readBoundSession(
+  db: SupabaseClient, stripe: Stripe, audit: string, account: string, live: boolean,
+  amount: number, sessionId: string, expandIntent = false,
+) {
+  const check = randomUUID();
+  async function record(action: "begin" | "finish" | "pending") {
+    const { data, error } = await db.rpc("hvac_checkout_read", {
+      p_action: action, p_check: check, p_audit: audit, p_account: account,
+      p_live: live, p_amount: amount, p_session: sessionId,
+    });
+    if (error || data !== (action === "begin" ? "started" : "finished"))
+      throw new Error("Checkout observation unavailable");
+  }
+
+  await record("begin");
+  let session: Stripe.Checkout.Session;
+  try {
+    session = await stripe.checkout.sessions.retrieve(sessionId,
+      expandIntent ? { expand: ["payment_intent"] } : {});
+  } catch (error) {
+    // No response observed. Release only this request's marker and fail closed.
+    await record("finish");
+    throw error;
+  }
+  if (!matchesMode(session, live) || session.id !== sessionId || session.metadata?.site_id !== SITE ||
+      session.metadata.audit_id !== audit || session.mode !== "payment" ||
+      session.amount_total !== amount || session.currency !== "usd") {
+    await record("finish");
+    throw new Error("Invalid checkout binding");
+  }
+  const pending = session.status === "complete" && session.payment_status === "unpaid";
+  // This only records a hold. Settlement still requires independent paid evidence.
+  // Never clear the marker in a finally block if persistence failed.
+  await record(pending ? "pending" : "finish");
+  return session;
 }
 
 export function priceCents(snapshot?: number | null) {

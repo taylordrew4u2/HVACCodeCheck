@@ -14,7 +14,8 @@ m = [f.read_bytes() for f in files]
 digest = sha256(b"".join(m)).hexdigest()
 old = (root / "tests/fixtures/review-v1.sql").read_bytes()
 schema = (root / "supabase/schema.sql").read_bytes()
-if len(files) != 8 or not schema.endswith(b"".join(m)):
+if (len(files) != 9 or not schema.endswith(b"".join(m)) or
+    sha256(b"".join(m[:8])).hexdigest() != "96cdbda65c5fa0b227c2706d388045d39d936f24883f9054f0d99df932c05198"):
     raise SystemExit("Unexpected schema or migration sequence")
 if sha256(old).hexdigest() != "7a95fbfa642edc317b09ea5254992c9671d80d180689b4261d954bdfec15179d":
     raise SystemExit("Unrecognized old review fixture")
@@ -91,9 +92,62 @@ END $guard$;
         sql = target_guard(db) + sql
         return run("psql","-X","-w","-qAt","-v","ON_ERROR_STOP=1","-h",folder,
                    "-U","fixture_owner","-d",db,sql=sql,expected=expected)
-    def settlement_race(db, commit, renewal=False):
+    def pending_observation(db):
+        # Each query commits in a different psql session. No provider or shared
+        # connection participates. Inject failure *after* deleting the marker.
+        identity = "'33333333-3333-4333-8333-333333333333','acct_SyntheticOnly',false,1500"
+        attempt = "'44444444-4444-4444-8444-444444444444'"
+        session = "'cs_observe'"
+        def read(action, n):
+            return f"SELECT public.hvac_checkout_read('{action}','55555555-5555-4555-8555-55555555555{n}',{identity},{session});"
+        release = f"SELECT public.hvac_checkout_step('release',{identity},{attempt},{session},NULL);"
+        rotate = f"SELECT public.hvac_checkout_step('rotate',{identity},gen_random_uuid(),{session},{attempt});"
+        def check(sql,expected):
+            result=query(db,("SET ROLE service_role;"+sql).encode())
+            if result.splitlines()!=expected:
+                raise RuntimeError("Unexpected observation results: "+repr(result))
+        check(f"""
+          INSERT INTO public.quote_audits(id,access_token,extracted_quote,audit_result,scope_score)
+            VALUES ('33333333-3333-4333-8333-333333333333','observe','{{}}','{{}}',75);
+          SELECT public.hvac_checkout_step('reserve',{identity},{attempt},NULL,NULL);
+          SELECT public.hvac_checkout_step('dispatch',{identity},{attempt},NULL,NULL);
+          SELECT public.hvac_checkout_step('bind',{identity},{attempt},{session},NULL);
+          {read('begin',1)}
+          {read('begin',2)}
+          {read('finish',2)}
+          {read('finish',2)}
+          {read('begin',3).replace('acct_SyntheticOnly','acct_Other')}
+          {read('pending',1).replace('cs_observe','cs_other')}
+        """,[b"reserved",b"eligible",b"bound",b"started",b"started",b"finished",b"conflict",b"conflict",b"conflict"])
+        query(db,b"""
+          CREATE FUNCTION public.fail_pending() RETURNS trigger LANGUAGE plpgsql AS $$
+          BEGIN RAISE EXCEPTION 'injected pending failure'; END; $$;
+          CREATE TRIGGER fail_pending BEFORE INSERT ON hvac_payments.facts
+            FOR EACH ROW WHEN (NEW.kind='pending') EXECUTE FUNCTION public.fail_pending();
+        """)
+        query(db,("SET ROLE service_role;"+read('pending',1)).encode(),b"injected pending failure")
+        query(db,b"DROP TRIGGER fail_pending ON hvac_payments.facts; DROP FUNCTION public.fail_pending();")
+        query(db,m[8])
+        check(release+rotate,[b"read_hold",b"read_hold"])
+        check(read("pending",1)+release+rotate,[b"finished",b"review",b"review"])
+        pay=f"SELECT public.hvac_payment_event('paid',{identity},'usd',{session},'pi_observe');"
+        check(pay+pay+release,[b"fulfilled",b"duplicate",b"paid"])
+        result=query(db,f"""
+          SELECT count(*) FROM hvac_payments.checkout_reads WHERE attempt={attempt};
+          SELECT count(*) FROM hvac_payments.facts WHERE attempt={attempt} AND kind='pending';
+          SELECT count(*) FROM hvac_payments.payments WHERE attempt={attempt};
+          SELECT count(*) FROM hvac_payments.entitlements WHERE session_id={session};
+        """.encode())
+        if result.splitlines()!=[b"0",b"1",b"1",b"1"]:
+            raise RuntimeError("Unexpected pending observation history")
+        print("Pending rollback, isolated read holds, reapplication and late settlement passed")
+
+    def settlement_race(db, commit, case="duplicate", historical=False):
         # Both webhook and authenticated status use this exact service-role RPC.
-        suffix = ("3" if commit else "4") if renewal else ("1" if commit else "2")
+        suffix = str({"duplicate":1,"renewal":3,"pay_first":5,"release_first":7}[case] + int(not commit))
+        if historical:
+            suffix = format(int(suffix)+4,"x")
+        renewal = case=="renewal"
         audit = "11111111-1111-4111-8111-11111111111" + suffix
         attempt = "22222222-2222-4222-8222-22222222222" + suffix
         identity = f"'{audit}','acct_SyntheticOnly',false,1500"
@@ -124,6 +178,28 @@ END $guard$;
             right = f"SELECT public.hvac_checkout_step('release',{identity},'{attempt}','{session}',NULL);"
             expected_left = b"payment_review"
             expected_right = b"review" if commit else b"eligible"
+        releasing_attempt, releasing_session = attempt, session
+        settlement = b"fulfilled"
+        if historical:
+            releasing_attempt = "66666666-6666-4666-8666-66666666666" + suffix
+            releasing_session = "cs_replacement" + suffix
+            rotated=query(db,f"""
+              SET ROLE service_role;
+              SELECT public.hvac_checkout_step('rotate',{identity},'{releasing_attempt}','{session}','{attempt}');
+              SELECT public.hvac_checkout_step('dispatch',{identity},'{releasing_attempt}',NULL,NULL);
+              SELECT public.hvac_checkout_step('bind',{identity},'{releasing_attempt}','{releasing_session}',NULL);
+            """.encode())
+            if rotated.splitlines()!=[b"reserved",b"eligible",b"bound"]:
+                raise RuntimeError("Could not prepare synthetic replacement")
+            settlement = b"superseded_paid"
+        release = f"SELECT public.hvac_checkout_step('release',{identity},'{releasing_attempt}','{releasing_session}',NULL);"
+        if case=="pay_first":
+            expected_left = settlement
+            right = release
+            expected_right = b"paid" if commit else b"eligible"
+        if case=="release_first":
+            left = release
+            expected_left, expected_right = b"eligible", settlement
         cmd = [str(args.bin/"psql"),"-X","-w","-qAt","-v","ON_ERROR_STOP=1","-h",folder,
                "-U","fixture_owner","-d",db]
         workers = []
@@ -149,7 +225,9 @@ END $guard$;
             for _ in range(100):
                 if query(db,b"""SELECT count(*) FROM pg_stat_activity
                     WHERE application_name='second_payment' AND wait_event_type='Lock'
-                    AND cardinality(pg_blocking_pids(pid))>0;""")==b"1":
+                    AND EXISTS (SELECT FROM pg_stat_activity blocker
+                        WHERE blocker.application_name='first_payment'
+                        AND blocker.pid=ANY(pg_blocking_pids(pg_stat_activity.pid)));""")==b"1":
                     break
                 time.sleep(.01)
             else:
@@ -176,6 +254,26 @@ END $guard$;
             if counts.splitlines()!=[b'0',b'0',b'f'] or history.splitlines()!=[b'1',b't' if commit else b'f']:
                 raise RuntimeError("Renewal damaged history or changed access")
             print("Observed renewal/release lock, first", "commit" if commit else "rollback", "passed")
+            return
+        if case in ("pay_first","release_first"):
+            paid = case=="release_first" or commit
+            issued = commit if case=="release_first" else not commit
+            facts = query(db,f"""
+              SELECT count(*) FROM hvac_payments.facts WHERE attempt='{releasing_attempt}' AND kind='issued';
+              SET ROLE service_role;
+              {pay}
+              {release}
+            """.encode())
+            if counts.splitlines() != ([b"1",b"1",b"t"] if paid else [b"0",b"0",b"f"]):
+                raise RuntimeError("Unexpected payment/release state")
+            if facts.splitlines()!=[b"1" if issued else b"0",b"duplicate" if paid else settlement,b"paid"]:
+                raise RuntimeError("Incorrect release history or subsequent authorization")
+            if historical and query(db,f"""
+              SELECT count(*) FROM hvac_payments.exceptions WHERE session_id='{session}' AND reason='superseded_paid';
+              SELECT count(*) FROM public.quote_audits WHERE id='{audit}' AND stripe_session_id='{releasing_session}' AND is_paid;
+            """.encode()).splitlines()!=[b"1",b"1"]:
+                raise RuntimeError("Historical settlement changed binding or lost exception")
+            print("Observed", "historical" if historical else "current",case,"lock, first","commit" if commit else "rollback","passed")
             return
         if counts!=b'1\n1\nt':
             raise RuntimeError("Unexpected settlement cardinality")
@@ -217,8 +315,17 @@ END $guard$;
                       b"Unexpected review schema")
                 query(name,b"BEGIN; CREATE TABLE hvac_payments.claim_evidence(unexpected text);"+m[7],
                       b"Unrecognized reconciliation tables")
+            query(name,m[8],b"Verified reconciliation migration required")
             query(name,m[7])
             query(name,m[7])
+            query(name,m[8])
+            query(name,m[8])
+            query(name,b"SET ROLE service_role; DELETE FROM hvac_payments.checkout_reads;",b"permission denied")
+            for role in (b"anon",b"authenticated"):
+                query(name,b"SET ROLE "+role+b"; SELECT public.hvac_checkout_read('begin',NULL,NULL,NULL,NULL,NULL,NULL);",b"permission denied")
+            if name=="current_shape":
+                query(name,b"BEGIN; ALTER TABLE hvac_payments.checkout_reads ADD COLUMN drift text;"+m[8],
+                      b"Unexpected checkout reads schema")
             if name=="current_shape":
                 query(name,b"BEGIN; ALTER TABLE hvac_payments.claim_evidence ADD COLUMN drift text;"+m[7],
                       b"Unexpected reconciliation schema")
@@ -307,10 +414,12 @@ END $guard$;
         """) != b"0\n1\n0":
             raise RuntimeError("Reapplication changed synthetic evidence")
         print("Ordered reapplication and final review permissions passed",flush=True)
-        settlement_race(target,True)
-        settlement_race(target,False)
-        settlement_race(target,True,renewal=True)
-        settlement_race(target,False,renewal=True)
+        pending_observation(target)
+        for case in ("duplicate","renewal","pay_first","release_first"):
+            for commit in (True,False):
+                settlement_race(target,commit,case)
+                if case in ("pay_first","release_first"):
+                    settlement_race(target,commit,case,historical=True)
     finally:
         if (data/"postmaster.pid").exists():
             run("pg_ctl","-D",str(data),"-m","fast","-w","stop")

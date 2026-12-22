@@ -4,6 +4,7 @@ function ledgerFixture(db) {
   db.exec(`
     CREATE TABLE attempts(attempt TEXT PRIMARY KEY,audit TEXT,account TEXT,live INTEGER,amount INTEGER,stamp INTEGER,origin TEXT);
     CREATE TABLE bindings(session TEXT PRIMARY KEY,attempt TEXT UNIQUE);
+    CREATE TABLE checkout_reads(check_id TEXT PRIMARY KEY,attempt TEXT);
     CREATE TABLE facts(attempt TEXT,kind TEXT,PRIMARY KEY(attempt,kind));
     CREATE TABLE payments(session TEXT PRIMARY KEY,attempt TEXT UNIQUE,intent TEXT UNIQUE,audit TEXT);
     CREATE TABLE entitlements(audit TEXT PRIMARY KEY,session TEXT UNIQUE);
@@ -42,6 +43,7 @@ function ledgerFixture(db) {
     if(fault==="review_read")throw Error();
     if(r.checkout_failed_intent || renewalPending(r.id) || get("SELECT 1 FROM reviews WHERE audit_id=? AND resolved_at IS NULL",r.id) ||
         get("SELECT 1 FROM facts JOIN attempts USING(attempt) WHERE audit=? AND kind IN ('pending','failed')",r.id))return "review";
+    if(get("SELECT 1 FROM checkout_reads JOIN attempts USING(attempt) WHERE audit=?",r.id))return "read_hold";
     if(op==="reserve" || op==="rotate"){
       if(r.checkout_attempt!==p.p_previous || r.stripe_session_id!==s)return "changed";
       if(op==="rotate")fact(p.p_previous,"expired");
@@ -101,11 +103,26 @@ function ledgerFixture(db) {
     if(reason)run("INSERT INTO exceptions VALUES(?,?)",s,reason);
     return reason??"fulfilled";
   }
+  function read(r,p,fault){
+    const a=get("SELECT * FROM attempts JOIN bindings USING(attempt) WHERE session=?",p.p_session);
+    if(!a || a.audit!==r.id || a.account!==p.p_account || !!a.live!==p.p_live || a.amount!==p.p_amount)return "conflict";
+    if(p.p_action==="begin"){
+      run("INSERT INTO checkout_reads VALUES(?,?)",p.p_check,a.attempt);
+      return "started";
+    }
+    if(!["finish","pending"].includes(p.p_action) ||
+       !run("DELETE FROM checkout_reads WHERE check_id=? AND attempt=?",p.p_check,a.attempt).changes)return "conflict";
+    if(p.p_action==="pending"){
+      const result=event(r,{...p,p_kind:"pending",p_intent:null},fault);
+      if(!["pending","duplicate"].includes(result) || fault==="pending_rollback")throw Error();
+    }
+    return "finished";
+  }
   function execute(name,p,fault){
     db.exec("BEGIN");
     try {
       const r=get("SELECT * FROM quote_audits WHERE id=?",p.p_audit);
-      const result=!r?"missing_report":name==="hvac_checkout_step"?step(r,p,fault):event(r,p,fault);
+      const result=!r?"missing_report":name==="hvac_checkout_read"?read(r,p,fault):name==="hvac_checkout_step"?step(r,p,fault):event(r,p,fault);
       db.exec("COMMIT");
       return result;
     } catch(e){db.exec("ROLLBACK");throw e;}
