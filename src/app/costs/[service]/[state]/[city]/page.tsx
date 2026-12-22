@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { QuoteDropzone } from "@/components/QuoteDropzone";
+import { QuoteChecklist } from "@/components/QuoteChecklist";
 import { PayPerCallBanner } from "@/components/PayPerCallBanner";
 import { getCityBenchmark } from "@/lib/supabase";
 
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!row) return {};
   const svcTitle = formatService(row.service_type);
   return {
-    title: `${svcTitle} Cost in ${row.city_display}, ${row.state_display} (Installed Range & Audit)`,
+    title: `${svcTitle} Cost in ${row.city_display}, ${row.state_display} (Installed Range & Quote Checklist)`,
     description: `Typical installed ${svcTitle.toLowerCase()} range in ${row.city_display}, ${row.state_display} ($${row.range_low_usd.toLocaleString()}–$${row.range_high_usd.toLocaleString()}), local code/climate cost drivers, and replacement quote checklist.`,
   };
 }
@@ -66,7 +66,7 @@ export default async function CityCostPage({ params }: Props) {
           {row.key_price_drivers.map((driver, idx) => <li key={idx}>{driver}</li>)}
         </ul>
       </section>
-      <QuoteDropzone />
+      <QuoteChecklist />
       <PayPerCallBanner pageSubId={`${row.city_slug}_${row.service_type}`} severity="pro_recommended" />
     </div>
   );

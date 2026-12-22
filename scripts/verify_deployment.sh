@@ -6,10 +6,34 @@ import http from 'node:http'
 const base = new URL(process.argv[2]).origin
 const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)
 const canonical = local ? 'https://hvaccodecheck.com' : base
+const pages = new Map()
 async function get(path) {
+  if (pages.has(path)) return pages.get(path)
   const response = await fetch(base + path, {redirect:'manual', signal:AbortSignal.timeout(20000)})
   assert.equal(response.status, 200, path + ' returned ' + response.status)
-  return response.text()
+  const body = await response.text()
+  pages.set(path, body)
+  return body
+}
+async function sitemapPaths() {
+  const xml = await get('/sitemap.xml')
+  const urls = [...xml.matchAll(/<url>\s*<loc>([^<]+)<\/loc>/g)].map(m => new URL(m[1]))
+  assert(urls.every(url => url.origin === canonical), 'Unexpected sitemap origin')
+  // Fetch paths against the test server, even though local sitemaps use the public origin.
+  const paths = [...new Set(urls.map(url => url.pathname))]
+  assert(paths.length >= 80, 'Expected at least 80 unique sitemap paths')
+  return paths
+}
+async function quoteContent(path) {
+  // Ignore Next.js hydration data and the shared navigation link to /quote-check.
+  const html = (await get(path)).replace(/<script\b[^>]*>.*?<\/script>/gis, '')
+  const main = html.match(/<main\b[^>]*>(.*?)<\/main>/is)?.[1]
+  assert(main, path + ' missing main content')
+  assert.doesNotMatch(html, /<input\b[^>]*\stype\s*=\s*["']?file\b/i, path + ' has a file input')
+  const text = main.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
+  assert.doesNotMatch(text, /\bupload (?:a|an|your|the|quote|pdf|photo)\b|click to select contractor/i, path + ' requests an upload')
+  assert.doesNotMatch(text, /\bAI[- ](?:scope|quote|estimate|audit|analysis|powered)\b/i, path + ' advertises AI analysis')
+  return main
 }
 const checks = {
   async homepage() { assert.match(await get('/'), /HVACCodeCheck/) },
@@ -29,11 +53,7 @@ const checks = {
     const html = await get('/costs/ac-replacement/arizona/phoenix')
     assert(html.replaceAll('<!-- -->','').includes('$7,800'))
   },
-  async sitemap() {
-    const xml = await get('/sitemap.xml')
-    const urls = [...xml.matchAll(/<url>\s*<loc>([^<]+)<\/loc>/g)].map(m => m[1])
-    assert(new Set(urls).size >= 80 && urls.every(url => new URL(url).origin === canonical))
-  },
+  async sitemap() { await sitemapPaths() },
   async legal() { for (const path of ['/privacy','/terms','/disclosure']) await get(path) },
   async redirect() {
     if (local) {
@@ -50,6 +70,25 @@ const checks = {
     const response = await fetch(www, {redirect:'manual', signal:AbortSignal.timeout(20000)})
     assert.equal(response.status, 308)
     assert.equal(new URL(response.headers.get('location'), www).href, base + '/')
+  },
+  async checklists() {
+    const cities = (await sitemapPaths()).filter(path => /^\/costs\/[^/]+\/[^/]+\/[^/]+$/.test(path))
+    assert(cities.length >= 20, 'Expected at least 20 city cost pages')
+    for (const path of ['/', '/quote-check', ...cities]) {
+      const main = await quoteContent(path)
+      const boxes = main.match(/<input\b[^>]*\stype\s*=\s*["']?checkbox\b/gi) || []
+      assert.equal(boxes.length, 9, path + ' expected nine checklist items')
+      assert.match(main, /<progress\b[^>]*aria-label="Scope score"/i, path + ' missing scope score')
+      assert.match(main, /<button\b[^>]*>Clear answers<\/button>/i, path + ' missing clear button')
+    }
+  },
+  async faultChecklists() {
+    const codes = (await sitemapPaths()).filter(path => /^\/codes\/[^/]+\/[^/]+$/.test(path))
+    assert(codes.length >= 60, 'Expected at least 60 fault detail pages')
+    for (const path of codes) {
+      const main = await quoteContent(path)
+      assert.match(main, /<a\b[^>]*\shref="\/quote-check"[^>]*>[^<]*checklist/i, path + ' missing checklist link')
+    }
   }
 }
 for (const [name, check] of Object.entries(checks)) {

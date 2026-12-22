@@ -27,7 +27,7 @@ export function PayPerCallBanner({ pageSubId, severity }: { pageSubId: string; s
         </span>
         <h3 className="mt-2 text-lg font-bold">Already have a repair or replacement estimate?</h3>
         <p className="mt-1 text-sm text-slate-300">
-          Upload a contractor PDF or photo to check missing warranty terms, permit exclusions, and regional price benchmarks in 60 seconds.
+          Use the checklist in your browser to see whether your quote covers permits, warranty terms, and installation work.
         </p>
         <Link href="/quote-check" className="mt-4 inline-flex items-center rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400">
           Check Your Quote &rarr;

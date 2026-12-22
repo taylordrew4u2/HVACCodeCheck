@@ -140,8 +140,8 @@ export default async function FaultCodeDetailPage({ params }: Props) {
 
       <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
         <h2 className="text-lg font-bold text-slate-900">Did a technician pitch a full $10,000+ replacement after seeing {brandName} code {code.code_display}?</h2>
-        <p className="mt-1 text-sm text-slate-700">Run their written PDF or printed estimate through our AI Scope &amp; Warranty Auditor to verify whether permits, load sizing, line-set flushing, and 10-year warranty registration are actually included.</p>
-        <Link href="/quote-check" className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800">Check My Replacement Quote &rarr;</Link>
+        <p className="mt-1 text-sm text-slate-700">Use the nine-item checklist to see whether your written quote covers permits, equipment sizing, warranty registration, and more. Your answers stay in this tab.</p>
+        <Link href="/quote-check" className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800">Open the quote checklist &rarr;</Link>
       </section>
 
       {siblings.length > 0 && (
