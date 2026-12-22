@@ -32,6 +32,7 @@ const next = { NextRequest, NextResponse };
 const secrets = once(() => load("lib/secrets.ts", { "node:crypto": require("node:crypto") }));
 const quoteInput = once(() => load("lib/quote-input.ts"));
 const format = once(() => load("lib/format.ts"));
+const checklist = once(() => load("lib/checklist.ts"));
 
 // Mirrors src/lib/supabase.ts: the admin client throws without the service-role key.
 const supabase = {
@@ -371,4 +372,37 @@ test("catalog falls back to the bundled data when the Supabase URL is malformed"
   });
   assert.equal(lib.getSupabasePublic(), null);
   assert.equal((await lib.listAllFaultCodes()).length, 60);
+});
+
+test("the checklist shows its nine items from one shared list", () => {
+  const labels = Object.values(checklist().CHECKLIST_ITEMS);
+  assert.equal(labels.length, 9);
+  assert.deepEqual(labels.slice(0, 4), [
+    "Permit and final inspection", "Manual J sizing calculation",
+    "Length of labor warranty", "Parts and compressor warranty terms",
+  ]);
+  const { QuoteChecklist } = load("components/QuoteChecklist.tsx", {
+    react: require("react"), "react-dom": require("react-dom"), "react/jsx-runtime": require("react/jsx-runtime"),
+    "@/lib/scorer": load("lib/scorer.ts"), get "@/lib/checklist"() { return checklist(); },
+  });
+  const html = renderToStaticMarkup(createElement(QuoteChecklist));
+  assert.equal(html.match(/type="checkbox"/g).length, 9);
+  let from = 0;
+  for (const label of labels) {
+    const at = html.indexOf(label, from);
+    assert.ok(at >= from, "missing or out of order: " + label);
+    from = at + label.length;
+  }
+});
+
+test("the report form offers four job types and skips refrigerant lines for a furnace-only job", () => {
+  const { JOB_TYPES, askedItems, CHECKLIST_ITEMS } = checklist();
+  assert.deepEqual(Object.entries(JOB_TYPES), [
+    ["ac-replacement", "Central AC replacement"], ["furnace-replacement", "Furnace replacement"],
+    ["heat-pump-install", "Heat pump install"], ["ac-and-furnace", "AC and furnace together"],
+  ]);
+  // The first three are the job types the city price table is keyed by.
+  assert.deepEqual(Object.keys(JOB_TYPES).slice(0, 3).sort(), [...new Set(seed.city_cost_benchmarks.map(row => row.service_type))].sort());
+  for (const job of ["ac-replacement", "heat-pump-install", "ac-and-furnace"]) assert.deepEqual(askedItems(job), Object.keys(CHECKLIST_ITEMS), job);
+  assert.deepEqual(askedItems("furnace-replacement"), Object.keys(CHECKLIST_ITEMS).filter(item => item !== "line_set_plan_specified"));
 });
