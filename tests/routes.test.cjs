@@ -33,6 +33,9 @@ const secrets = once(() => load("lib/secrets.ts", { "node:crypto": require("node
 const quoteInput = once(() => load("lib/quote-input.ts"));
 const format = once(() => load("lib/format.ts"));
 const checklist = once(() => load("lib/checklist.ts"));
+const typedAudit = once(() => load("lib/typed-audit.ts", {
+  "./scorer": load("lib/scorer.ts"), get "./checklist"() { return checklist(); },
+}));
 
 // Mirrors src/lib/supabase.ts: the admin client throws without the service-role key.
 const supabase = {
@@ -53,6 +56,7 @@ const supabase = {
     };
   },
   matchBenchmarkByZip: async zip => { model.benchmarkZip = zip; return null; },
+  listAllCityBenchmarks: async () => seed.city_cost_benchmarks,
 };
 
 const extracted = {
@@ -83,6 +87,10 @@ const audit = once(() => load("app/api/audit/route.ts", {
     synthesizeQuoteAudit: async input => { model.synthesis = input; return synthesis; },
   },
   get "@/lib/quote-input"() { return quoteInput(); },
+}).POST);
+const typedRoute = once(() => load("app/api/quote-audit/route.ts", {
+  crypto: require("node:crypto"), "next/server": next, "@/lib/supabase": supabase,
+  get "@/lib/quote-input"() { return quoteInput(); }, get "@/lib/typed-audit"() { return typedAudit(); },
 }).POST);
 const middleware = once(() => load("middleware.ts", { "next/server": next }).middleware);
 
@@ -405,4 +413,248 @@ test("the report form offers four job types and skips refrigerant lines for a fu
   assert.deepEqual(Object.keys(JOB_TYPES).slice(0, 3).sort(), [...new Set(seed.city_cost_benchmarks.map(row => row.service_type))].sort());
   for (const job of ["ac-replacement", "heat-pump-install", "ac-and-furnace"]) assert.deepEqual(askedItems(job), Object.keys(CHECKLIST_ITEMS), job);
   assert.deepEqual(askedItems("furnace-replacement"), Object.keys(CHECKLIST_ITEMS).filter(item => item !== "line_set_plan_specified"));
+});
+
+// Typed quote report: built from what the homeowner types, with no file and no model.
+const ALL_FOUND = Object.fromEntries(Object.keys(extracted.scope_flags).map(flag => [flag, true]));
+const NONE_FOUND = Object.fromEntries(Object.keys(extracted.scope_flags).map(flag => [flag, false]));
+const without = (...flags) => ({ ...ALL_FOUND, ...Object.fromEntries(flags.map(flag => [flag, false])) });
+const PHOENIX = { places: "Phoenix, AZ", low: 7800, high: 14800 };
+const report = (quote = {}, range = null) => typedAudit().buildTypedAudit(
+  { job: "ac-replacement", totalUsd: 11500, zip: "85016", flags: ALL_FOUND, ...quote }, range);
+
+test("parseQuoteTotal keeps only a plausible whole-dollar quote total", () => {
+  const { parseQuoteTotal } = quoteInput();
+  const cases = [
+    [11500, 11500], ["11500", 11500], [" $11,500 ", 11500], ["9,999.99", 10000], ["500", 500], ["250000", 250000],
+    ["499", null], ["250001", null], ["-5000", null], ["12k", null], ["1e4", null], ["11500 or so", null],
+    ["", null], [null, null], [NaN, null], [Infinity, null], [[11500], null], [new File(["x"], "total.txt"), null],
+  ];
+  for (const [value, want] of cases) assert.equal(parseQuoteTotal(value), want, String(value));
+});
+
+test("a typed quote must name one of the four job types", () => {
+  const { parseJobType } = typedAudit();
+  for (const job of ["ac-replacement", "furnace-replacement", "heat-pump-install", "ac-and-furnace"]) assert.equal(parseJobType(job), job);
+  for (const bad of ["repair", "AC-REPLACEMENT", "toString", "", null, 3, ["ac-replacement"]]) assert.equal(parseJobType(bad), null, String(bad));
+});
+
+test("a checklist box counts only when it is sent as exactly true", () => {
+  const { parseScopeFlags } = typedAudit();
+  const flags = parseScopeFlags({ permit_and_inspection_included: true, manual_j_load_calc_mentioned: "true", labor_warranty_stated: 1, is_paid: true });
+  assert.deepEqual(Object.keys(flags), Object.keys(checklist().CHECKLIST_ITEMS));
+  assert.deepEqual(Object.entries(flags).filter(([, found]) => found), [["permit_and_inspection_included", true]]);
+  for (const bad of [null, undefined, "flags", 9, [true]]) assert.equal(parseScopeFlags(bad), null, String(bad));
+});
+
+test("the local price range needs both the ZIP area and the job type to match", () => {
+  const { localRange } = typedAudit();
+  const rows = seed.city_cost_benchmarks;
+  assert.deepEqual(localRange(rows, "85016", "ac-replacement"), PHOENIX);
+  assert.deepEqual(localRange(rows, "85251", "heat-pump-install"), { places: "Chandler, AZ", low: 7900, high: 14900 });
+  assert.equal(localRange(rows, "85251", "furnace-replacement"), null);
+  assert.equal(localRange(rows, "85251", "ac-and-furnace"), null);
+  assert.equal(localRange(rows, "10001", "ac-replacement"), null);
+  assert.equal(localRange(rows, null, "ac-replacement"), null);
+});
+
+test("a ZIP area shared by several listed cities shows their whole span, not one city's range", () => {
+  const { localRange } = typedAudit();
+  const rows = seed.city_cost_benchmarks;
+  const metro = { places: "Mesa, Phoenix and Scottsdale, AZ", low: 7500, high: 16200 };
+  assert.deepEqual(localRange(rows, "85251", "ac-replacement"), metro);
+  assert.deepEqual(localRange([...rows].reverse(), "85251", "ac-replacement"), metro);
+  assert.deepEqual(localRange(rows, "83642", "furnace-replacement"), { places: "Boise and Nampa, ID", low: 4400, high: 8600 });
+});
+
+test("a typed report scores the checklist exactly as the free checklist does", () => {
+  const flags = without("permit_and_inspection_included", "old_unit_disposal_included");
+  const { score, deductions, extracted: stored } = report({ flags });
+  assert.equal(score, load("lib/scorer.ts").computeScopeScore(flags).score);
+  assert.equal(score, 76);
+  assert.deepEqual(deductions.map(d => d.flag), ["permit_and_inspection_included", "old_unit_disposal_included"]);
+  assert.deepEqual(stored.scope_flags, flags);
+});
+
+test("every item not found gets a reason, a risk level and a question, heaviest first", () => {
+  const { paid_report } = report({ flags: without("old_unit_disposal_included", "warranty_registrar_stated", "permit_and_inspection_included") }).synthesis;
+  assert.deepEqual(paid_report.full_scope_gaps.map(gap => [gap.item, gap.risk_level]), [
+    ["Permit and final inspection", "high"], ["Who registers the warranty and when", "medium"],
+    ["Refrigerant recovery and old unit removal", "low"],
+  ]);
+  for (const gap of paid_report.full_scope_gaps) assert.ok(gap.why_it_matters.length > 60, gap.item);
+  const questions = paid_report.contractor_questions;
+  assert.equal(questions.length, 3 + 6);
+  assert.match(questions[0], /permit/i);
+  assert.match(questions[1], /register/i);
+  assert.match(questions[2], /haul/i);
+  for (const question of questions) assert.match(question, /\?$/, question);
+  assert.equal(new Set(questions).size, questions.length);
+  assert.ok(paid_report.warranty_and_fine_print_notes.length >= 2 && paid_report.apples_to_apples_checklist.length >= 4);
+});
+
+test("every checklist item has its own reason and question", () => {
+  const { paid_report } = report({ flags: NONE_FOUND }).synthesis;
+  assert.deepEqual(paid_report.full_scope_gaps.map(gap => gap.item).sort(), Object.values(checklist().CHECKLIST_ITEMS).sort());
+  assert.equal(new Set(paid_report.full_scope_gaps.map(gap => gap.why_it_matters)).size, 9);
+  assert.equal(paid_report.contractor_questions.length, 9 + 6);
+  assert.equal(new Set(paid_report.contractor_questions).size, 15);
+});
+
+test("the free summary counts what was not found and names the two heaviest", () => {
+  const three = report({ flags: without("itemized_labor_vs_materials", "manual_j_load_calc_mentioned", "labor_warranty_stated") }).synthesis.free_preview;
+  assert.equal(three.headline_verdict, "3 of 9 checklist items not found in writing on this quote");
+  assert.deepEqual(three.top_2_gaps, ["Manual J sizing calculation: not found in writing", "Length of labor warranty: not found in writing"]);
+  const none = report().synthesis;
+  assert.equal(none.free_preview.headline_verdict, "All 9 checklist items found in writing on this quote");
+  assert.deepEqual(none.free_preview.top_2_gaps, []);
+  assert.deepEqual(none.paid_report.full_scope_gaps, []);
+  assert.equal(none.paid_report.contractor_questions.length, 6);
+});
+
+test("price context places the typed total against the local range without judging the quote", () => {
+  const context = total => report({ totalUsd: total }, PHOENIX).synthesis.free_preview.benchmark_context;
+  for (const [total, where] of [[7000, "below"], [7800, "inside"], [11500, "inside"], [14800, "inside"], [14801, "above"]])
+    assert.match(context(total), new RegExp("Your total is " + where + " that range"), String(total));
+  assert.match(context(11500), /You typed a total of \$11,500\./);
+  assert.match(context(11500), /Central AC replacement near Phoenix, AZ is \$7,800 to \$14,800/);
+  for (const total of [7000, 11500, 20000])
+    assert.doesNotMatch(context(total), /\bfair|rip-?off|overpric|good deal|bargain|too (?:high|low)|scam/i, String(total));
+});
+
+test("price context says plainly when there is nothing to compare", () => {
+  const context = (quote, range = null) => report(quote, range).synthesis.free_preview.benchmark_context;
+  assert.match(context({ zip: "10001" }), /no price benchmark for Central AC replacement in the 10001 area/);
+  assert.match(context({ zip: null }), /did not type a ZIP/);
+  const noTotal = context({ totalUsd: null }, PHOENIX);
+  assert.match(noTotal, /\$7,800 to \$14,800/);
+  assert.match(noTotal, /did not type a total/);
+  assert.doesNotMatch(noTotal, /Your total is/);
+});
+
+test("a furnace-only quote is not marked down for refrigerant lines", () => {
+  const { score, synthesis, extracted: stored } = report({ job: "furnace-replacement", flags: NONE_FOUND });
+  assert.equal(score, 10);
+  assert.equal(synthesis.free_preview.headline_verdict, "8 of 8 checklist items not found in writing on this quote");
+  assert.ok(!synthesis.paid_report.full_scope_gaps.some(gap => /refrigerant lines/i.test(gap.item)));
+  assert.equal(stored.scope_flags.line_set_plan_specified, true);
+  assert.equal(report({ job: "ac-replacement", flags: NONE_FOUND }).score, 0);
+});
+
+test("a typed report is marked as typed by the homeowner and lists no equipment it never saw", () => {
+  const { extracted: stored } = report({ job: "heat-pump-install", totalUsd: null });
+  assert.deepEqual(stored.typed, { job: "heat-pump-install", job_label: "Heat pump install" });
+  assert.deepEqual([stored.job_type, stored.total_quoted_usd, stored.equipment, stored.exclusions_or_fine_print, stored.ambiguous_line_items],
+    ["replacement", null, [], [], []]);
+});
+
+// One box left blank, so a saved report scores 86.
+function typedQuote(fields = {}, { body, type = "application/json" } = {}) {
+  return new NextRequest("https://example.invalid/api/quote-audit", {
+    method: "POST", headers: { "content-type": type },
+    body: body ?? JSON.stringify({
+      jobType: "ac-replacement", totalUsd: "11,500", zipCode: "85016", flags: without("manual_j_load_calc_mentioned"), ...fields,
+    }),
+  });
+}
+const typedOn = () => Object.assign(env, { ENABLE_TYPED_REPORTS: "true", SUPABASE_SERVICE_ROLE_KEY: "synthetic" });
+
+test("typed reports stay off unless switched on with exactly true and the database key is present", async () => {
+  for (const flag of [undefined, "TRUE", "1", "true "]) {
+    typedOn();
+    if (flag === undefined) delete env.ENABLE_TYPED_REPORTS; else env.ENABLE_TYPED_REPORTS = flag;
+    assert.equal((await typedRoute()(typedQuote())).status, 503, String(flag));
+  }
+  typedOn();
+  delete env.SUPABASE_SERVICE_ROLE_KEY;
+  assert.equal((await typedRoute()(typedQuote())).status, 503);
+  assert.equal(adminUses, 0);
+  assert.equal(rows.length, 0);
+});
+
+test("a typed report is saved unpaid and answered with only its private link", async () => {
+  typedOn();
+  const res = await typedRoute()(typedQuote());
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("cache-control"), "private, no-store");
+  assert.equal(res.headers.get("referrer-policy"), "no-referrer");
+  const body = await res.json();
+  assert.deepEqual(Object.keys(body), ["redirectUrl"]);
+  assert.match(body.redirectUrl, /^\/quote-check\/report\/[a-f0-9]{48}$/);
+  assert.equal(rows.length, 1);
+  const { table, row } = rows[0];
+  assert.equal(table, "quote_audits");
+  assert.deepEqual(Object.keys(row).sort(), [
+    "access_token", "audit_result", "extracted_quote", "home_sqft", "is_paid", "scope_score", "score_deductions", "zip_code",
+  ]);
+  assert.equal(body.redirectUrl, "/quote-check/report/" + row.access_token);
+  assert.deepEqual([row.is_paid, row.zip_code, row.home_sqft, row.scope_score, row.extracted_quote.total_quoted_usd], [false, "85016", null, 86, 11500]);
+  assert.deepEqual(row.extracted_quote.typed, { job: "ac-replacement", job_label: "Central AC replacement" });
+  assert.match(row.audit_result.free_preview.benchmark_context, /near Phoenix, AZ is \$7,800 to \$14,800/);
+});
+
+test("each typed report gets its own unguessable link", async () => {
+  typedOn();
+  const links = [];
+  for (let i = 0; i < 3; i++) links.push((await (await typedRoute()(typedQuote())).json()).redirectUrl);
+  assert.equal(new Set(links).size, 3);
+});
+
+test("a typed report cannot be sent in already paid, pre-scored or with a link of the visitor's choosing", async () => {
+  typedOn();
+  const chosen = "a".repeat(48);
+  const res = await typedRoute()(typedQuote({
+    is_paid: true, access_token: chosen, stripe_session_id: "cs_live_synthetic", scope_score: 100, session_id: "cs_live_synthetic",
+  }));
+  assert.equal(res.status, 200);
+  const { row } = rows[0];
+  assert.equal(row.is_paid, false);
+  assert.notEqual(row.access_token, chosen);
+  assert.equal(row.scope_score, 86);
+  assert.doesNotMatch(JSON.stringify(row), /cs_live_synthetic/);
+});
+
+test("typed input the report cannot use is refused with a plain reason and nothing is saved", async () => {
+  typedOn();
+  const cases = [
+    [typedQuote({}, { body: "not json" }), 400],
+    [typedQuote({}, { body: "[1]" }), 400],
+    [typedQuote({}, { body: "null" }), 400],
+    [typedQuote({ jobType: "repair" }), 400],
+    [typedQuote({ flags: null }), 400],
+    [typedQuote({ totalUsd: "about 12k" }), 400],
+    [typedQuote({ totalUsd: 12 }), 400],
+    [typedQuote({ zipCode: "8501" }), 400],
+    [typedQuote({ zipCode: 85016 }), 400],
+    [typedQuote({}, { body: JSON.stringify({ jobType: "ac-replacement", flags: {}, pad: "x".repeat(2000) }) }), 413],
+    [typedQuote({}, { type: "text/plain" }), 415],
+  ];
+  for (const [request, status] of cases) {
+    const res = await typedRoute()(request);
+    assert.equal(res.status, status);
+    const { error } = await res.json();
+    assert.ok(typeof error === "string" && error.length > 10, String(error));
+  }
+  assert.equal(rows.length, 0);
+  assert.equal(adminUses, 0);
+});
+
+test("a typed report with no price and no ZIP is still built", async () => {
+  typedOn();
+  for (const blank of ["", null, undefined]) {
+    const res = await typedRoute()(typedQuote({ totalUsd: blank, zipCode: blank }));
+    assert.equal(res.status, 200, String(blank));
+  }
+  const { row } = rows[0];
+  assert.deepEqual([rows.length, row.zip_code, row.extracted_quote.total_quoted_usd], [3, null, null]);
+  assert.match(row.audit_result.free_preview.benchmark_context, /did not type a ZIP/);
+});
+
+test("a failed save of a typed report never echoes the database", async () => {
+  typedOn();
+  insertError = { message: 'relation "secret_table" does not exist' };
+  const res = await typedRoute()(typedQuote());
+  assert.equal(res.status, 500);
+  assert.doesNotMatch(JSON.stringify(await res.json()) + JSON.stringify(logs), /secret_table|relation/);
+  assert.equal(logs.length, 1);
 });
