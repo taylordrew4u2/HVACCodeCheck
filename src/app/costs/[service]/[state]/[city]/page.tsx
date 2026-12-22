@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { QuoteChecklist } from "@/components/QuoteChecklist";
 import { PayPerCallBanner } from "@/components/PayPerCallBanner";
-import { getCityBenchmark } from "@/lib/supabase";
+import { zipPrefixLabel } from "@/lib/format";
+import { getCityBenchmark, listAllCityBenchmarks } from "@/lib/supabase";
 
 interface Props { params: Promise<{ service: string; state: string; city: string }> }
 
@@ -12,6 +13,11 @@ function formatService(slug: string): string {
   if (slug === "furnace-replacement") return "Gas Furnace Replacement";
   if (slug === "heat-pump-install") return "Heat Pump Installation";
   return slug.replace(/-/g, " ");
+}
+
+// Prerender every city benchmark at build time. The Cloudflare build serves prerendered pages from a read-only cache.
+export async function generateStaticParams() {
+  return (await listAllCityBenchmarks()).map((row) => ({ service: row.service_type, state: row.state_slug, city: row.city_slug }));
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -39,7 +45,7 @@ export default async function CityCostPage({ params }: Props) {
       </nav>
       <header className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold uppercase text-amber-900">
-          Regional Price Benchmark &bull; ZIP Prefixes {row.zip_prefixes.join(", ")}xx
+          Regional Price Benchmark &bull; ZIP Prefixes {zipPrefixLabel(row.zip_prefixes)}
         </span>
         <h1 className="mt-3 text-3xl font-extrabold text-slate-950">{svcTitle} Cost in {row.city_display}, {row.state_display}</h1>
         <p className="mt-2 text-slate-600">

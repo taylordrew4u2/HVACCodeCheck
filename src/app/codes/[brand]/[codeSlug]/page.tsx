@@ -2,10 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PayPerCallBanner } from "@/components/PayPerCallBanner";
-import { getFaultCode, listFaultCodesByBrand } from "@/lib/supabase";
+import { equipmentLabel, jsonLd } from "@/lib/format";
+import { getFaultCode, listAllFaultCodes, listFaultCodesByBrand } from "@/lib/supabase";
 
 interface Props { params: Promise<{ brand: string; codeSlug: string }> }
 function cap(s: string) { return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); }
+
+// Prerender every fault code at build time. The Cloudflare build serves prerendered pages from a read-only cache.
+export async function generateStaticParams() {
+  return (await listAllFaultCodes()).map((c) => ({ brand: c.brand, codeSlug: c.code_slug }));
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { brand, codeSlug } = await params;
@@ -14,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const brandName = cap(code.brand);
   return {
     title: `${brandName} Code ${code.code_display}: ${code.meaning} (Causes & Fix)`,
-    description: `What ${brandName} ${code.equipment_type.replace("_", " ")} error ${code.code_display} means, safety lockout level, safe first checks, and typical replacement part costs.`,
+    description: `What ${brandName} ${equipmentLabel(code.equipment_type)} error ${code.code_display} means, safety lockout level, safe first checks, and typical replacement part costs.`,
   };
 }
 
@@ -34,14 +40,14 @@ export default async function FaultCodeDetailPage({ params }: Props) {
     critical_safety: { label: "Critical Safety Lockout", cls: "bg-red-100 text-red-900 border-red-300" },
   }[code.severity];
 
-  const jsonLd = [
+  const structuredData = [
     {
       "@context": "https://schema.org",
       "@type": "TechArticle",
       headline: `${brandName} Error Code ${code.code_display}: ${code.meaning}`,
       url: canonicalUrl,
       proficiencyLevel: "Beginner",
-      about: `${brandName} ${code.equipment_type} diagnostic code ${code.code_display}`,
+      about: `${brandName} ${equipmentLabel(code.equipment_type)} diagnostic code ${code.code_display}`,
     },
     {
       "@context": "https://schema.org",
@@ -49,7 +55,7 @@ export default async function FaultCodeDetailPage({ params }: Props) {
       mainEntity: [
         {
           "@type": "Question",
-          name: `What does ${brandName} ${code.equipment_type.replace("_", " ")} error ${code.code_display} mean?`,
+          name: `What does ${brandName} ${equipmentLabel(code.equipment_type)} error ${code.code_display} mean?`,
           acceptedAnswer: {
             "@type": "Answer",
             text: `${brandName} status code ${code.code_display} (${code.board_family || "integrated control"}) indicates: ${code.meaning}.`,
@@ -71,7 +77,7 @@ export default async function FaultCodeDetailPage({ params }: Props) {
 
   return (
     <article className="space-y-8">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structuredData) }} />
       <nav className="text-sm text-slate-500">
         <Link href="/" className="hover:text-slate-900">Home</Link> / <Link href={`/codes/${code.brand}`} className="hover:text-slate-900">{brandName} Codes</Link> / <span className="font-semibold text-slate-800">{code.code_display}</span>
       </nav>
@@ -79,7 +85,7 @@ export default async function FaultCodeDetailPage({ params }: Props) {
       <header className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`rounded-full border px-3 py-1 text-xs font-bold ${severityBadge.cls}`}>{severityBadge.label}</span>
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase text-slate-700">{code.equipment_type.replace("_", " ")}</span>
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase text-slate-700">{equipmentLabel(code.equipment_type)}</span>
           {code.board_family && <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">Board: {code.board_family}</span>}
         </div>
         <h1 className="mt-3 text-3xl font-extrabold text-slate-950">{brandName} Code {code.code_display}: {code.meaning}</h1>
@@ -103,7 +109,7 @@ export default async function FaultCodeDetailPage({ params }: Props) {
       ) : (
         <section className="rounded-2xl border border-red-200 bg-white p-6 shadow-sm">
           <h2 className="text-xl font-bold text-slate-900">Immediate Precautions (DIY Repair Not Recommended)</h2>
-          <p className="mt-1 text-sm text-slate-600">Because this code involves combustion, flame rollout, or line-voltage safety interlocks, DIY jumpering or disassembly is hidden. Safe external precautions:</p>
+          <p className="mt-1 text-sm text-slate-600">Because this code involves combustion, flame rollout, or line-voltage safety interlocks, this page leaves out DIY jumpering and disassembly steps. Safe external precautions:</p>
           <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-700">
             {code.safe_first_checks.map((step, idx) => <li key={idx}>{step}</li>)}
           </ul>

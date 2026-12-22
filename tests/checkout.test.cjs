@@ -99,7 +99,7 @@ const imports = {
   "next/navigation": { notFound: () => { throw new Error("NOT_FOUND"); } },
   "./PaymentStatus": {PaymentStatus: () => "synthetic status button"},
   "./UnlockButton": { UnlockButton: () => "synthetic buy button" },
-  crypto: require("node:crypto"), "@/lib/gemini": {}, "@/lib/scorer": {},
+  crypto: require("node:crypto"), "@/lib/gemini": {}, "@/lib/scorer": {}, "@/lib/quote-input": {},
   "node:crypto": require("node:crypto"), "next/server": { NextResponse },
   stripe: MockStripe, "@/lib/supabase": { getSupabaseAdmin: () => client },
   "next/headers": { cookies: async () => ({ get: name => cookie?.name === name ? cookie : undefined }) },

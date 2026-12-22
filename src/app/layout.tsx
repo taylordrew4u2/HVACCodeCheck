@@ -37,7 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Link href="/privacy" className="hover:underline">Privacy Policy</Link>
               <Link href="/terms" className="hover:underline">Terms &amp; Safety Disclaimer</Link>
               <Link href="/disclosure" className="hover:underline">Affiliate &amp; Call Disclosure</Link>
-              <Link href="/sitemap.xml" className="hover:underline">XML Sitemap</Link>
+              <a href="/sitemap.xml" className="hover:underline">XML Sitemap</a>
             </div>
             <p>
               <strong>Safety &amp; Independence Notice:</strong> HVACCodeCheck.com is an independent homeowner reference and scope-comparison utility—not affiliated with Carrier, Trane, Goodman, Lennox, Rheem, or York, and not a substitute for a licensed HVAC/R or electrical contractor. Always disconnect power and shut off gas before opening equipment panels.
