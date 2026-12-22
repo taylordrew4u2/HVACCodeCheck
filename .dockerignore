@@ -4,8 +4,7 @@ node_modules
 .wrangler
 .git
 .github
-.env
-.env.local
+.env*
 .dev.vars
 supabase
 scripts
