@@ -16,6 +16,8 @@ jobs:
           cache: "npm"
       - run: npm ci
       - run: npx tsc --noEmit
+      - run: npm test
       - run: npm run build
       - run: npm run build:cf
+      - run: npx opennextjs-cloudflare populateCache remote
       - run: npx wrangler deploy --dry-run --minify

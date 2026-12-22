@@ -22,6 +22,7 @@ function syntheticConfig(mode = "test") {
 }
 const migration = readFileSync("supabase/migrations/20261222_checkout_isolation.sql", "utf8");
 const schema = readFileSync("supabase/schema.sql", "utf8");
+let createSignal;
 let ledger, db, failure, calls, sessions, writes, env, cookie, logs, replay;
 
 
@@ -52,8 +53,8 @@ const client = {
         ORDER BY b.rowid DESC LIMIT 5`).all(params.p_audit,params.p_account,+params.p_live);
       return {data};
     }
-    assert.ok(["hvac_checkout_step","hvac_checkout_read","hvac_payment_event"].includes(name));
-    const stage=name==="hvac_checkout_read"?params.p_action:({reserve:"reserve",rotate:"reserve",bind:"save",release:"release",paid:"pay",failed:"save"})[params.p_action??params.p_kind];
+    assert.ok(["hvac_checkout_step","hvac_checkout_read","hvac_payment_event","hvac_settle_checkout_read"].includes(name));
+    const stage=name==="hvac_settle_checkout_read"?"pay":name==="hvac_checkout_read"?params.p_action:({reserve:"reserve",rotate:"reserve",bind:"save",bind_paid:"save",bind_pending:"save",release:"release",paid:"pay",failed:"save"})[params.p_action??params.p_kind];
     if(failure==="unique_race" && stage==="save")return {error:{code:"23505"}};
     if(failure==="throw" || failure==="lookup" || failure===stage)return {error:Error(token)};
     const before=row().is_paid;
@@ -87,7 +88,8 @@ class MockStripe {
         currency: params.line_items[0].price_data.currency, url: "https://checkout.stripe.com/" + sid,
         status: "open", payment_status: "unpaid", payment_intent:null,
       });
-      return sessions.get(sid);
+      const stored=sessions.get(sid);
+      return createSignal ? {...stored,...createSignal} : stored;
     },
   }};
 }
@@ -97,7 +99,7 @@ const imports = {
   "next/navigation": { notFound: () => { throw new Error("NOT_FOUND"); } },
   "./PaymentStatus": {PaymentStatus: () => "synthetic status button"},
   "./UnlockButton": { UnlockButton: () => "synthetic buy button" },
-  crypto: require("node:crypto"), "@/lib/gemini": {}, "@/lib/scorer": {},
+  crypto: require("node:crypto"), "@/lib/gemini": {}, "@/lib/scorer": {}, "@/lib/quote-input": {},
   "node:crypto": require("node:crypto"), "next/server": { NextResponse },
   stripe: MockStripe, "@/lib/supabase": { getSupabaseAdmin: () => client },
   "next/headers": { cookies: async () => ({ get: name => cookie?.name === name ? cookie : undefined }) },
@@ -136,7 +138,7 @@ function send(object, type = "checkout.session.completed", invalid = false, enve
 
 beforeEach(() => {
   env = syntheticConfig();
-  replay=null; calls=[]; sessions=new Map(); failure=null; writes=0; cookie=null; logs=[];
+  createSignal=null; replay=null; calls=[]; sessions=new Map(); failure=null; writes=0; cookie=null; logs=[];
   db = new DatabaseSync(":memory:");
   // Independent fixture only. Never run migration SQL in this suite.
   db.exec(`CREATE TABLE reviews(audit_id text,observed_session_id text,bound_attempt text not null,bound_session_id text,
@@ -173,8 +175,9 @@ test("static schema parity only and legacy paid re-entry", async () => {
   const upgrade=readFileSync("supabase/migrations/20261228_review_shape_upgrade.sql","utf8");
   const recovery = readFileSync("supabase/migrations/20261229_checkout_reconciliation.sql","utf8");
   const pending=readFileSync("supabase/migrations/20261230_checkout_pending.sql","utf8");
-  assert.ok(schema.endsWith(migration + timing + asyncFailure + review + unique + history + upgrade + recovery + pending));
-  for (const text of [migration,timing,asyncFailure,review,unique,history,upgrade,recovery,pending]) assert.match(text,/^BEGIN;[\s\S]*COMMIT;\s*$/);
+  const paidRead=readFileSync("supabase/migrations/20261231_checkout_paid_read.sql","utf8");
+  assert.ok(schema.endsWith(migration + timing + asyncFailure + review + unique + history + upgrade + recovery + pending + paidRead));
+  for (const text of [migration,timing,asyncFailure,review,unique,history,upgrade,recovery,pending,paidRead]) assert.match(text,/^BEGIN;[\s\S]*COMMIT;\s*$/);
   assert.deepEqual(await (await start("b".repeat(48))).json(),{paid:true});
   assert.equal(calls.length,0);
 });
@@ -1729,3 +1732,158 @@ test("wrong site pending response cannot supply a pending fact",async()=>{
   assert.equal(records("checkout_reads").length,0);
   assert.equal(row().is_paid,0);
 });
+
+test("historical paid read blocks competing checkout before fulfillment", async()=>{
+  const {old,current}=await rotateVerified();
+  confirmSession(old.id);
+  const rpc=client.rpc;
+  let competing, held;
+  client.rpc=(name,p)=>{
+    if(name!=="hvac_settle_checkout_read" && !(name==="hvac_payment_event" && p.p_kind==="paid"))
+      return rpc(name,p);
+    return (async()=>{
+      held=records("checkout_reads").length;
+      competing=await start();
+      return rpc(name,p);
+    })();
+  };
+  let recovered;
+  try { recovered=await statusRequest(); } finally { client.rpc=rpc; }
+  assert.equal(competing.status,409);
+  assert.equal((await competing.json()).url,undefined);
+  assert.equal(competing.headers.get("set-cookie"),null);
+  assert.equal(held,1);
+  assert.equal(recovered.status,200);
+  assert.equal(records("checkout_reads").length,0);
+  assert.equal(records("payments")[0].session,old.id);
+  assert.equal(records("exceptions")[0].reason,"superseded_paid");
+  assert.equal(row().stripe_session_id,current.id);
+  assert.equal(writes,1);
+});
+
+for(const fault of ["pay","after_entitlement","before_read_cleanup"]){
+  test("historical paid observation survives "+fault+" and later verified webhook",async()=>{
+    const {old,current}=await rotateVerified();
+    const event=confirmSession(old.id);
+    failure=fault;
+    const response=await statusRequest();
+    assert.equal(response.status,503);
+    assert.equal(records("payments").length,0);
+    assert.equal(records("entitlements").filter(e=>e.audit===id).length,0);
+    assert.equal(records("exceptions").length,0);
+    assert.equal(row().is_paid,0);
+    failure=null;
+    for(const state of ["open","expired"]){
+      sessions.get(current.id).status=state;
+      const blocked=await start();
+      assert.equal(blocked.status,409);
+      assert.equal((await blocked.json()).url,undefined);
+      assert.equal(blocked.headers.get("set-cookie"),null);
+    }
+    assert.equal(records("checkout_reads").length,1);
+    assert.equal(calls.length,2);
+    assert.equal((await send(event)).status,200);
+    assert.deepEqual(await (await start()).json(),{paid:true});
+    assert.equal(records("bindings").length,2);
+    assert.equal(records("exceptions")[0].reason,"superseded_paid");
+    assert.equal(writes,1);
+  });
+}
+
+
+test("unverified historical paid signal holds the report without granting access",async()=>{
+  const {old,current}=await rotateVerified();
+  confirmSession(old.id,{amount_received:1499});
+  assert.equal((await statusRequest()).status,503);
+  assert.equal(records("payments").length,0);
+  assert.equal(records("entitlements").filter(e=>e.audit===id).length,0);
+  const abandoned=records("checkout_reads");
+  assert.equal(abandoned.length,1);
+  assert.equal((await start()).status,409);
+  confirmSession(old.id);
+  assert.equal((await statusRequest()).status,200);
+  assert.deepEqual(records("checkout_reads"),abandoned);
+  assert.equal(records("payments")[0].session,old.id);
+  assert.equal(row().stripe_session_id,current.id);
+});
+
+test("unexpanded paid checkout snapshot holds even if a later read could look expired",async()=>{
+  await start();
+  const old=confirmSession();
+  assert.equal((await start()).status,409);
+  assert.equal(records("checkout_reads").length,1);
+  assert.equal(writes,0);
+  Object.assign(sessions.get(old.id),{status:"expired",payment_status:"unpaid",payment_intent:null});
+  assert.equal((await start()).status,409);
+  assert.equal(calls.length,1);
+  assert.equal((await send(old)).status,200);
+  assert.equal(writes,1);
+});
+
+test("historical paid commit with a lost response consumes its reader exactly once",async()=>{
+  const {old}=await rotateVerified();
+  const event=confirmSession(old.id);
+  failure="pay_lost";
+  assert.equal((await statusRequest()).status,200);
+  failure=null;
+  assert.equal(records("checkout_reads").length,0);
+  assert.equal((await send(event)).status,200);
+  assert.equal(records("exceptions").length,1);
+  assert.equal(records("payments").length,1);
+  assert.equal(writes,1);
+});
+for(const payment_status of ["paid","unpaid"]){
+  for(const source of ["create","replay"]){
+    for(const later of ["open","expired"]){
+      test(source+" complete/"+payment_status+" cannot be erased by "+later,async()=>{
+        const signal={status:"complete",payment_status,payment_intent:"pi_observed",url:null};
+        if(source==="replay"){
+          failure="save";
+          assert.equal((await start()).status,503);
+          failure=null;
+          const stored=[...sessions.values()][0];
+          replay={...stored,...signal};
+          stored.status=later;
+        }else createSignal=signal;
+        const response=await start();
+        assert.equal(response.status,409);
+        assert.equal((await response.json()).url,undefined);
+        assert.equal(response.headers.get("set-cookie"),null);
+        const bound=row().stripe_session_id;
+        assert.ok(bound);
+        sessions.get(bound).status=later;
+        createSignal=replay=null;
+        assert.equal((await start()).status,409);
+        assert.equal(records("attempts").length,1);
+        assert.equal(records("payments").length,0);
+        assert.equal(row().is_paid,0);
+        assert.equal(records("create_checks")[0].signal,payment_status);
+        assert.equal(records("facts").some(f=>f.kind==="issued"),false);
+        assert.equal(calls.length,source==="create"?1:2);
+        confirmSession(bound);
+        assert.equal((await statusRequest()).status,200);
+        assert.equal(writes,1);
+        assert.equal(records("create_checks")[0].signal,payment_status);
+      });
+    }
+  }
+}
+
+for(const payment_status of ["paid","unpaid"]){
+  for(const fault of ["signal_rollback","save_lost"]){
+    test("create "+payment_status+" hold survives "+fault,async()=>{
+      createSignal={status:"complete",payment_status,payment_intent:"pi_observed",url:null};
+      failure=fault;
+      assert.equal((await start()).status,503);
+      failure=createSignal=null;
+      const [marker]=records("create_checks");
+      assert.equal(marker.signal,fault==="save_lost"?payment_status:null);
+      assert.equal(Boolean(row().stripe_session_id),fault==="save_lost");
+      assert.equal((await start()).status,409);
+      assert.deepEqual(records("create_checks"),[marker]);
+      assert.equal(records("payments").length,0);
+      assert.equal(records("facts").some(f=>f.kind==="issued"),false);
+      assert.equal(writes,0);
+    });
+  }
+}

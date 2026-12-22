@@ -1,4 +1,4 @@
--- Synthetic, rollback-only checks AFTER all eight migrations, in a disposable
+-- Synthetic, rollback-only checks AFTER all ten migrations, in a disposable
 -- database as the migration owner. No Stripe, secrets, external IDs or fixtures.
 -- Refuse to run without an explicit per-session disposable database marker.
 BEGIN;
@@ -36,11 +36,11 @@ BEGIN
     VALUES(report,report::text,'{}','{}',50),(pending_report,pending_report::text,'{}','{}',50);
 
   IF public.hvac_checkout_step('reserve',report,acct,false,1500,old_id,NULL,NULL) IS DISTINCT FROM 'reserved' THEN RAISE EXCEPTION 'reserve'; END IF;
-  IF public.hvac_checkout_step('dispatch',report,acct,false,1500,old_id,NULL,NULL) IS DISTINCT FROM 'eligible' THEN RAISE EXCEPTION 'dispatch'; END IF;
-  IF public.hvac_checkout_step('bind',report,acct,false,1500,old_id,s1,NULL) IS DISTINCT FROM 'bound' THEN RAISE EXCEPTION 'bind'; END IF;
+  IF public.hvac_checkout_step('begin_create',report,acct,false,1500,old_id,NULL,old_id) IS DISTINCT FROM 'eligible' THEN RAISE EXCEPTION 'dispatch'; END IF;
+  IF public.hvac_checkout_step('bind',report,acct,false,1500,old_id,s1,old_id) IS DISTINCT FROM 'bound' THEN RAISE EXCEPTION 'bind'; END IF;
   IF public.hvac_checkout_step('release',report,acct,false,1500,old_id,s1,NULL) IS DISTINCT FROM 'eligible' THEN RAISE EXCEPTION 'release'; END IF;
   IF public.hvac_checkout_step('rotate',report,acct,false,1500,new_id,s1,old_id) IS DISTINCT FROM 'reserved' THEN RAISE EXCEPTION 'rotate'; END IF;
-  IF public.hvac_checkout_step('dispatch',report,acct,false,1500,new_id,NULL,NULL) IS DISTINCT FROM 'eligible' THEN RAISE EXCEPTION 'replacement'; END IF;
+  IF public.hvac_checkout_step('begin_create',report,acct,false,1500,new_id,NULL,new_id) IS DISTINCT FROM 'eligible' THEN RAISE EXCEPTION 'replacement'; END IF;
   IF (SELECT array_agg(session_id) FROM public.hvac_payment_candidates(report,acct,false)) IS DISTINCT FROM ARRAY[s1]
       OR EXISTS(SELECT 1 FROM public.hvac_payment_candidates(report,acct,true))
       OR EXISTS(SELECT 1 FROM public.hvac_payment_candidates(report,'acct_Elsewhere',false))
@@ -48,7 +48,7 @@ BEGIN
     THEN RAISE EXCEPTION 'candidate isolation'; END IF;
   IF public.hvac_payment_event('paid',report,acct,true,1500,'usd',s1,pi1) IS DISTINCT FROM 'stripe_identity' THEN RAISE EXCEPTION 'wrong mode'; END IF;
   IF public.hvac_payment_event('paid',report,acct,false,1500,'usd',s1,pi1) IS DISTINCT FROM 'superseded_paid' THEN RAISE EXCEPTION 'late payment'; END IF;
-  IF public.hvac_checkout_step('bind',report,acct,false,1500,new_id,s2,NULL) IS DISTINCT FROM 'bound' THEN RAISE EXCEPTION 'in-flight response'; END IF;
+  IF public.hvac_checkout_step('bind',report,acct,false,1500,new_id,s2,new_id) IS DISTINCT FROM 'bound' THEN RAISE EXCEPTION 'in-flight response'; END IF;
   IF (SELECT array_agg(session_id) FROM public.hvac_payment_candidates(report,acct,false)) IS DISTINCT FROM ARRAY[s2]
     THEN RAISE EXCEPTION 'only bound unpaid replacement expected'; END IF;
   IF public.hvac_checkout_step('release',report,acct,false,1500,new_id,s2,NULL) IS DISTINCT FROM 'paid' THEN RAISE EXCEPTION 'must not release'; END IF;
@@ -68,10 +68,10 @@ BEGIN
   END;
 
   IF public.hvac_checkout_step('reserve',pending_report,acct,false,1500,unbound,NULL,NULL) IS DISTINCT FROM 'reserved' THEN RAISE EXCEPTION 'second report'; END IF;
-  IF public.hvac_checkout_step('dispatch',pending_report,acct,false,1500,unbound,NULL,NULL) IS DISTINCT FROM 'eligible' THEN RAISE EXCEPTION 'second dispatch'; END IF;
+  IF public.hvac_checkout_step('begin_create',pending_report,acct,false,1500,unbound,NULL,unbound) IS DISTINCT FROM 'eligible' THEN RAISE EXCEPTION 'second dispatch'; END IF;
   result := public.hvac_payment_event('paid',pending_report,acct,false,1500,'usd',other_id,'pi_unbound');
   IF result IS DISTINCT FROM 'payment_review' THEN RAISE EXCEPTION 'unbound claim'; END IF;
-  IF public.hvac_checkout_step('bind',pending_report,acct,false,1500,unbound,late_id,NULL) IS DISTINCT FROM 'bound' THEN RAISE EXCEPTION 'later bind'; END IF;
+  IF public.hvac_checkout_step('bind',pending_report,acct,false,1500,unbound,late_id,unbound) IS DISTINCT FROM 'bound' THEN RAISE EXCEPTION 'later bind'; END IF;
   IF public.hvac_checkout_step('release',pending_report,acct,false,1500,unbound,late_id,NULL) IS DISTINCT FROM 'review' THEN RAISE EXCEPTION 'hold'; END IF;
   UPDATE public.checkout_payment_reviews SET resolved_at=clock_timestamp()
     WHERE audit_id=pending_report AND bound_attempt=unbound AND bound_session_id IS NULL;

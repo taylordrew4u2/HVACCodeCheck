@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { extractQuoteFromMedia, synthesizeQuoteAudit } from "@/lib/gemini";
+import { parseHomeSqft, parseZip } from "@/lib/quote-input";
 import { computeScopeScore } from "@/lib/scorer";
 import { getSupabaseAdmin, matchBenchmarkByZip } from "@/lib/supabase";
 
@@ -14,9 +15,8 @@ export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
     const file = formData.get("file");
-    const zipCode = (formData.get("zipCode") as string | null)?.trim() || null;
-    const rawSqft = (formData.get("homeSqft") as string | null)?.trim();
-    const homeSqft = rawSqft ? Number(rawSqft) || null : null;
+    const zipCode = parseZip(formData.get("zipCode"));
+    const homeSqft = parseHomeSqft(formData.get("homeSqft"));
 
     if (!(file instanceof File)) return NextResponse.json({ error: "Missing uploaded quote file" }, { status: 400 });
     if (!ALLOWED_MIMES.has(file.type)) return NextResponse.json({ error: "Unsupported file format. Upload PDF, JPG, PNG, or WebP." }, { status: 400 });

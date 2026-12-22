@@ -5,3 +5,86 @@
 body {
   @apply bg-slate-50 text-slate-900 antialiased;
 }
+
+@media print {
+  body:has(.quote-checklist) {
+    display: block;
+    min-height: 0;
+    background: white;
+  }
+
+  /* Only replace the page when there is a filled checklist to print. */
+  body:has(> .quote-print-sheet) > :not(.quote-print-sheet) {
+    display: none !important;
+  }
+
+  .quote-print-sheet {
+    max-width: 7in;
+    margin: 0 auto;
+    padding: 0.2in;
+    color: black;
+    font: 11pt/1.4 Arial, sans-serif;
+  }
+
+  .quote-print-sheet header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12pt;
+    border-bottom: 2pt solid;
+    padding-bottom: 10pt;
+    margin-bottom: 10pt;
+  }
+
+  .quote-print-sheet header p {
+    font-size: 9pt;
+    font-weight: bold;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .quote-print-sheet h1 {
+    font-size: 19pt;
+    font-weight: bold;
+    line-height: 1.2;
+    margin-top: 4pt;
+  }
+
+  .quote-print-sheet header div:last-child {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .quote-print-sheet strong {
+    font-size: 24pt;
+    line-height: 1.1;
+  }
+
+  .quote-print-sheet span {
+    font-size: 11pt;
+    font-weight: normal;
+  }
+
+  .quote-print-sheet h2 {
+    break-after: avoid;
+    margin: 18pt 0 4pt;
+    font-size: 14pt;
+    font-weight: bold;
+  }
+
+  .quote-print-sheet li {
+    display: flex;
+    align-items: baseline;
+    gap: 8pt;
+    break-inside: avoid;
+    border-top: 0.5pt solid #888;
+    padding: 8pt 0;
+  }
+
+  .quote-print-sheet svg {
+    width: 12pt;
+    height: 12pt;
+    flex-shrink: 0;
+    align-self: center;
+  }
+}

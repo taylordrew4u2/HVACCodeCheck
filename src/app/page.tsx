@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { QuoteChecklist } from "@/components/QuoteChecklist";
+import { equipmentLabel } from "@/lib/format";
 import { listAllCityBenchmarks, listAllFaultCodes } from "@/lib/supabase";
 
 const BRANDS = [
@@ -64,7 +65,7 @@ export default async function HomePage() {
             <Link key={c.id} href={`/codes/${c.brand}/${c.code_slug}`} className="rounded-lg border border-slate-200 bg-white p-4 hover:border-slate-800">
               <div className="flex items-center justify-between text-xs font-bold uppercase text-slate-500">
                 <span>{c.brand}</span>
-                <span>{c.equipment_type.replace("_", " ")}</span>
+                <span>{equipmentLabel(c.equipment_type)}</span>
               </div>
               <p className="mt-1 font-bold text-slate-900">Code {c.code_display}: {c.meaning}</p>
             </Link>

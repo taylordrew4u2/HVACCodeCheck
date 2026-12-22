@@ -52,7 +52,7 @@ export function matchesMode(session: Stripe.Checkout.Session, live: boolean) {
       (intent.object === "payment_intent" && intent.livemode === live));
 }
 
-// Commit the read hold before contacting Stripe. A failed pending write must
+// Commit the read hold before contacting Stripe. A failed observation write must
 // leave the hold in place, even if a subsequent snapshot contradicts this one.
 export async function readBoundSession(
   db: SupabaseClient, stripe: Stripe, audit: string, account: string, live: boolean,
@@ -78,17 +78,38 @@ export async function readBoundSession(
     await record("finish");
     throw error;
   }
+  const paid = session.payment_status === "paid";
   if (!matchesMode(session, live) || session.id !== sessionId || session.metadata?.site_id !== SITE ||
       session.metadata.audit_id !== audit || session.mode !== "payment" ||
       session.amount_total !== amount || session.currency !== "usd") {
-    await record("finish");
+    if (!paid) await record("finish");
     throw new Error("Invalid checkout binding");
   }
+  if (paid) {
+    // Checkout retrieval is unexpanded. Keep the hold for independent status
+    // recovery or webhook delivery. Never treat a paid label alone as settlement.
+    if (!expandIntent) return { session, settled: false };
+    const intent = session.payment_intent;
+    if (session.status !== "complete" || !intent || typeof intent === "string" ||
+        typeof intent.id !== "string" || !/^pi_[A-Za-z0-9]+$/.test(intent.id) ||
+        intent.status !== "succeeded" || intent.currency !== "usd" ||
+        intent.amount !== amount || intent.amount_received !== amount)
+      throw new Error("Unverified paid observation");
+
+    // No finish on a failed, rejected or ambiguous write. The server commits
+    // settlement and consumes only this reader in the same transaction.
+    const { data, error } = await db.rpc("hvac_settle_checkout_read", {
+      p_check: check, p_audit: audit, p_account: account, p_live: live,
+      p_amount: amount, p_session: sessionId, p_intent: intent.id,
+    });
+    if (error) throw error;
+    if (data === "superseded_paid" || data === "additional_payment") diagnostic(data, sessionId);
+    else if (data !== "fulfilled" && data !== "duplicate") throw new Error("Settlement unavailable");
+    return { session, settled: true };
+  }
   const pending = session.status === "complete" && session.payment_status === "unpaid";
-  // This only records a hold. Settlement still requires independent paid evidence.
-  // Never clear the marker in a finally block if persistence failed.
   await record(pending ? "pending" : "finish");
-  return session;
+  return { session, settled: false };
 }
 
 export function priceCents(snapshot?: number | null) {

@@ -1,7 +1,7 @@
-# AGENTS.md — Autonomous AI Execution Specification for `hvaccodecheck.com`
+# AGENTS.md — AI Execution Specification for `hvaccodecheck.com`
 
 > **ROLE & MANDATE FOR EXECUTING AI AGENT**
-> You are deploying and verifying `https://hvaccodecheck.com`, a zero-contact programmatic SEO HVAC fault-code lookup and multimodal AI quote-auditing web application.
+> You are deploying and verifying `https://hvaccodecheck.com`, a zero-contact programmatic SEO HVAC fault-code lookup site with a private quote checklist.
 >
 > **NON-NEGOTIABLE FINANCIAL CONSTRAINT ("FREE ONLY — ZERO FREE TRIALS"):**
 > The human owner has purchased `hvaccodecheck.com`. Every other service, database, AI API, CI/CD runner, hosting target, and call/payment integration **MUST run on a permanent `$0/month` free tier with NO expiring trial clock.**
@@ -9,6 +9,19 @@
 > - **NEVER** provision expiring free resources (e.g., Render Free Postgres, which self-destructs after 30 days).
 > - **NEVER** deploy commercial/monetized code to non-commercial tiers (e.g., Vercel Hobby prohibits commercial monetization).
 > - **NEVER** attach paid add-ons (no Fly Managed Postgres [$4/mo], no Fly Dedicated IPv4 [$2/mo], no Fly Volumes, no Cloudflare Workers Paid [$5/mo], no Supabase Pro [$25/mo]).
+> - **NEVER** enable billing, a paid plan or a trial to work around a quota error.
+
+> **CURRENT RELEASE SCOPE:** The public catalog (fault codes, city cost pages, legal pages, sitemap) and the nine-item browser quote checklist. **Quote uploads, Stripe checkout, call tracking and report creation stay OFF.** Turning any of them on is a separate change that needs the owner's explicit approval and its own review (see Phase 5).
+
+---
+
+## 0. Safety Gates for Every AI Agent
+
+1. **Ask before every live step.** Get the owner's explicit go-ahead, in the current session, before each of: applying SQL to a real database, setting GitHub secrets or variables, deploying, binding domains, registering webhooks, or changing any provider setting. Approval of one step does not carry over to the next.
+2. **Never deploy an uncommitted tree.** `git status --porcelain` must be empty before Phase 4, unless the owner approves the exact uncommitted changes. Another agent may be mid-edit.
+3. **Check for other agents first.** Before editing, run `git status` and look at recent file modification times. Do not edit files another agent is actively changing.
+4. **Credentials never leave their place.** Never print, paste, upload, zip, email or copy `.env.local`, `.dev.vars`, API keys, tokens or credential documents into chat, logs, GitHub, Google Drive or any link-shared folder. If you find credentials in a shared location, stop and tell the owner to restrict access and rotate them.
+5. **Use the repository, not old copies.** The GitHub repository (`origin/main`) is the source of truth. Files in the Google Drive "HVACCodeCheck.com — Launch Kit" (`01_…zip`, `02_…sql`, `03_…sql`, `10_…zip`) predate the checkout ledger and must not be applied or deployed.
 
 ---
 
@@ -17,13 +30,13 @@
 | Layer | Approved Service | Permanent Free Allowance | Mandatory AI Guardrail |
 | :--- | :--- | :--- | :--- |
 | **Domain & DNS** | **Cloudflare Registrar & DNS** | User-owned `hvaccodecheck.com` + Free DNS, Universal SSL & DDoS | Keep DNS on Free plan ($0/mo). Never enable paid Cloudflare Pro/Argo/Load Balancing. |
-| **Hosting (Path A — Default Recommended)** | **Cloudflare Workers Free (`@opennextjs/cloudflare`)** | **$0/mo forever**, no card required for Workers, unlimited static asset requests, **100,000 dynamic SSR/API requests/day** (hard cap — fails safely instead of billing overages) | Do NOT use R2 or Durable Object ISR queues. Use `npm run deploy:cf` (`scripts/deploy_cloudflare_free.sh`), which sets `CF_PAGES_STATIC=1` and `staticAssetsIncrementalCache`. |
-| **Hosting (Path B — Container Alternative)** | **Fly.io Free Plan** | **$5/mo permanent org usage credit** (requires card-verified personal org; unverified orgs only get a 7-day $1 trial — abort if unverified!) | `$5/mo` credit is shared across ALL apps in the user's Fly org and has **no hard spend cap** (crossing $5.00 bills the full month from $0.01). Keep `min_machines_running = 0`, `auto_stop_machines = "stop"`, 1 `shared-cpu-1x` 512MB Machine, `--shared` IPv4 only, 0 Volumes, 0 Fly Postgres. |
-| **Database & Storage** | **Supabase Free Plan** | **$0/mo forever** (no trial), 500 MB Postgres, 1 GB Storage, 5 GB egress + 5 GB cached egress, max 2 active free projects | Verify active free project count <= 2. Raw quote files in `quote-uploads` delete immediately in `finally` block. Enable `.github/workflows/supabase-keepalive.yml` to prevent 7-day inactivity pause and save JSON backups. |
-| **Multimodal AI** | **Google AI Studio (`gemini-2.5-flash`)** | **$0/mo Free Usage Tier** (~10–15 RPM, ~500–1,500 RPD depending on active Flash model) | Create key ONLY at `https://aistudio.google.com/apikey` on a project with **NO Google Cloud Billing account linked**. Never enable Vertex AI or GCP $300 Free Trial. |
-| **CI/CD & Backups** | **GitHub Free + GitHub Actions** | **$0/mo forever**, unlimited private repos, 2,000 Actions minutes/month | Twice-weekly cron uses <6 minutes/month total. |
-| **Checkout** | **Stripe Standard** | **$0/mo forever** (no monthly fee; 2.9% + $0.30 deducted only when a $15 report sells) | Use Stripe Checkout hosted session + `/api/webhooks/stripe`. Do not enable paid Stripe Radar/Billing subscriptions. |
-| **Pay-Per-Call** | **Marketcall Publisher (or Service Direct Easy Earn)** | **$0/mo forever** (built-in `mc-calltracking.js` DNI script included free for affiliates) | Never sign up for Ringba, TrackDrive, or CallRail trials. |
+| **Hosting (Path A — Default Recommended)** | **Cloudflare Workers Free (`@opennextjs/cloudflare`)** | **$0/mo**, no card required for Workers, unlimited static asset requests, **100,000 dynamic requests/day** (hard cap — fails instead of billing overages) | Do NOT use R2 or Durable Objects. `open-next.config.ts` uses the read-only `staticAssetsIncrementalCache`, so catalog pages are prerendered at build time: redeploy after changing catalog rows. Deploy only with `CONFIRMED_WORKERS_FREE=1 npm run deploy:cf` after verifying the account's Workers plan in the dashboard. |
+| **Hosting (Path B — Container Alternative)** | **Fly.io Free Plan** | **$5/mo permanent org usage credit** (requires card-verified personal org; unverified orgs only get a 7-day $1 trial — abort if unverified!) | `$5/mo` credit is shared across ALL apps in the user's Fly org and has **no hard spend cap**. Keep `min_machines_running = 0`, `auto_stop_machines = "stop"`, 1 `shared-cpu-1x` 512MB Machine, `--shared` IPv4 only, 0 Volumes, 0 Fly Postgres. The Fly GitHub workflow is disabled. |
+| **Database & Storage** | **Supabase Free Plan** | **$0/mo** (no trial), 500 MB Postgres, 1 GB Storage, 5 GB egress + 5 GB cached egress, max 2 active free projects | Verify active free project count <= 2. Use the existing free project. The keepalive/backup workflow runs only when the repository variable `ENABLE_HVAC_BACKUP` is `true`; it stores public tables only, for 30 days. |
+| **Multimodal AI** | **Google AI Studio (`gemini-2.5-flash`)** | **$0/mo Free Usage Tier** | **Inactive in this release** (`ENABLE_QUOTE_UPLOADS` off). Never send personal estimates to unpaid Gemini. Enabling uploads needs a separate privacy and provider review. If ever enabled, create the key ONLY at `https://aistudio.google.com/apikey` on a project with **NO Google Cloud Billing account linked**. |
+| **CI/CD & Backups** | **GitHub Free + GitHub Actions** | **$0/mo**, private repos, 2,000 Actions minutes/month | `cloudflare-deploy.yml` is a **manual dry-run build check only — pushes do not deploy**. Keep Actions spending disabled; check the remaining free allowance before enabling the backup workflow. |
+| **Checkout** | **Stripe Standard** | **$0/mo** (no monthly fee; 2.9% + $0.30 deducted only when a report sells) | **Inactive in this release** (`ENABLE_STRIPE_PAYMENTS` off). Hosted Checkout + `/api/webhooks/stripe`. Enabling follows Phase 5 and `tests/checkout.md` exactly. No paid Radar/Billing. |
+| **Pay-Per-Call** | **Marketcall Publisher (or Service Direct Easy Earn)** | **$0/mo** (built-in `mc-calltracking.js` DNI script for affiliates) | **Inactive in this release.** Never sign up for Ringba, TrackDrive, or CallRail trials. |
 
 ---
 
@@ -32,64 +45,79 @@
 Choose **Path A** by default unless the human explicitly requests Fly.io:
 
 1. **Choose Path A (`Cloudflare Workers Free`)** if:
-   - You want a **strict mathematical $0.00/month ceiling** where traffic spikes hit a hard 100,000 req/day cap rather than charging a credit card, OR
+   - You want a **strict $0.00/month ceiling** where traffic spikes hit a hard 100,000 req/day cap rather than charging a card, OR
    - The user already runs other apps on Fly.io that consume part of their `$5/month` Fly organization credit, OR
-   - `hvaccodecheck.com` is already registered in the user's Cloudflare account (allowing 1-step custom domain binding in Wrangler with zero external A/AAAA IP glue).
+   - `hvaccodecheck.com` is already in the user's Cloudflare account (custom domains bind from `wrangler.jsonc` `routes` with no external IP records).
 2. **Choose Path B (`Fly.io Free Plan`)** ONLY if:
    - The user explicitly asks for Fly.io container hosting AND `fly apps list` confirms fewer than 3 total Machines across the personal org with estimated monthly run time well below `$3.50/mo`, AND the account is NOT on an unverified 7-day `$1` trial.
 
 ---
 
-## 3. Required Inputs Checklist (Collect From Human or `.env.local` Before Phase 2)
+## 3. Required Inputs Checklist
 
-Check whether `.env.local` already exists. If any required key is missing, prompt the human once with this exact list:
+Check whether `.env.local` already exists (do not print its contents). If a required value is missing, ask the owner once.
 
-### Required to Go Live Today (All $0 Permanent Free)
-1. **`NEXT_PUBLIC_SUPABASE_URL`** — From Supabase Dashboard -> Project Settings -> API (Free Tier project).
-2. **`NEXT_PUBLIC_SUPABASE_ANON_KEY`** — From Supabase Dashboard -> Project Settings -> API (`anon` `public` key).
-3. **`SUPABASE_SERVICE_ROLE_KEY`** — From Supabase Dashboard -> Project Settings -> API (`service_role` secret key).
-4. **`GEMINI_API_KEY`** — From `https://aistudio.google.com/apikey` (ensure **Plan: Free** with NO billing account attached).
-5. **Cloudflare Auth (for Path A + DNS)** — Run `npx wrangler login` (OAuth browser login) OR provide `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`.
+### Required for the current release (catalog only)
+1. **`NEXT_PUBLIC_SITE_URL`** — exactly `https://hvaccodecheck.com` (the deploy script refuses anything else).
+2. **`NEXT_PUBLIC_SUPABASE_URL`** — Supabase Dashboard -> Project Settings -> API (Free project).
+3. **`NEXT_PUBLIC_SUPABASE_ANON_KEY`** — Supabase Dashboard -> Project Settings -> API (`anon` `public` key).
+4. **`CRON_SECRET`** — generate locally; do not ask the owner (the deploy script refuses a placeholder or anything shorter than 32 characters):
+   ```bash
+   CRON_SECRET="$(openssl rand -hex 32)"
+   ```
+5. **Cloudflare auth** — the named Wrangler profile `hvaccodecheck`, created once per workstation:
+   ```bash
+   npx wrangler auth create hvaccodecheck --scopes user:read account:read workers_scripts:write workers_routes:write zone:read
+   ```
 
-### Optional at Launch (App Degrades Gracefully Until Approved)
-6. **`STRIPE_SECRET_KEY`** & **`STRIPE_WEBHOOK_SECRET`** — If omitted, free AI quote scope scores still work and the $15 unlock button returns a clean configuration notice.
-7. **`NEXT_PUBLIC_MC_SITE_ID`** & **`NEXT_PUBLIC_MC_CAMPAIGN_ID`** — If omitted, diagnostic pages render the fallback phone number without throwing client errors.
+`scripts/deploy_cloudflare_free.sh` sends **only** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `CRON_SECRET` to Cloudflare. Do not add other secrets to it without the owner's approval.
 
-Generate two random 32-byte hex secrets automatically (do NOT bother the human for these):
-```bash
-CALL_POSTBACK_SECRET="$(openssl rand -hex 32)"
-CRON_SECRET="$(openssl rand -hex 32)"
-```
+OpenNext copies every `.env.local` value into the Worker bundle at build time. The deploy script therefore runs `node scripts/release_env.mjs seal` after `npm run build:cf`. It keeps only the public settings in the bundle (`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_FALLBACK_PHONE`, `NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY`) and stops the deploy if a private value is found anywhere in it. **Never run `wrangler deploy` by hand on a build the script has not sealed.** The allow-lists live in `scripts/release_env.mjs`; changing them needs the owner's approval.
+
+### Not used by the current release (leave unset in production)
+`SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `CALL_POSTBACK_SECRET`, `NEXT_PUBLIC_MC_SITE_ID`, `NEXT_PUBLIC_MC_CAMPAIGN_ID`, `ENABLE_QUOTE_UPLOADS`, and every `STRIPE_*` / `ENABLE_STRIPE_PAYMENTS` setting. The features that use them are off and fail closed without them. The deploy script refuses to build while `NEXT_PUBLIC_MC_SITE_ID` or `NEXT_PUBLIC_MC_CAMPAIGN_ID` is set, because `next build` would inline them into browser code and switch call tracking on.
+
+### Needed only when Stripe is enabled later (Phase 5, owner approval required)
+| Setting | Purpose |
+| :--- | :--- |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only ledger access for checkout and webhook. |
+| `STRIPE_EXPECTED_ACCOUNT_ID` | Independently verified direct account ID (`acct_…`). No default. |
+| `STRIPE_EXPECTED_MODE` | Exactly `test` or `live`. No default. |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret for that account's snapshot event destination in that mode. |
+| `STRIPE_WEBHOOK_PIN` | Enrolled HMAC pin for the webhook secret (format in `tests/checkout.md`). |
+| `ENABLE_STRIPE_PAYMENTS` | Exactly `true` only when new sales are approved. |
+| `STRIPE_SECRET_KEY` | `sk_`/`rk_` key matching the mode. Needed for new sales only. |
+| `STRIPE_API_PIN` | Enrolled HMAC pin for the API key. Needed for new sales only. |
+
+If any of the four webhook settings is missing or mismatched, `/api/webhooks/stripe` returns `503` to every delivery by design. Keep the webhook settings installed while any session could still settle, even after new sales are switched off.
 
 ---
 
-## 4. Start-to-Finish Deterministic Execution Phases
+## 4. Execution Phases
 
-Execute each phase sequentially. **Do not skip verification gates.**
+Execute each phase in order. **Do not skip verification gates.** Phases 1, 3, 4 and 5 change real systems: get the owner's go-ahead for each one (Section 0).
 
 ### Phase 0: Workspace & Toolchain Pre-Flight
 ```bash
-node -v   # Must be >= v20.0.0 (v22 LTS recommended)
+node -v   # Node 22.13 or a newer compatible release
 npm -v
 git --version
 gh auth status
+git status --porcelain   # must be empty before Phase 4
 ```
-- Unzip `10_hvaccodecheck_agent_ready_repo.zip` (if working from the Google Drive Launch Kit folder `HVACCodeCheck.com — Launch Kit`) and `cd hvaccodecheck`.
-- Install dependencies cleanly:
+- Work in a clone of the GitHub repository, not the Drive zips.
+- Install the locked dependencies:
 ```bash
-npm install
+npm ci
 ```
 
-### Phase 1: Provision & Seed Permanent-Free Supabase Database
-1. Verify the user has at most 2 active Free Supabase projects (Supabase Free allows 2 active projects across orgs where the user is Owner/Admin).
-2. Apply `supabase/schema.sql` followed by `supabase/seed.sql`:
-   - **If `psql` / Direct Connection URI (`DATABASE_URL`) is available:**
-     ```bash
-     psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/schema.sql
-     psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/seed.sql
-     ```
-   - **If using Supabase SQL Editor (no local `psql`):** Instruct the user (or browser tool) to run `02_supabase_schema_hvaccodecheck.sql` then `03_supabase_seed_60_codes_20_cities.sql`.
-3. **Verification Gate 1 (Must Return 60 Fault Codes and 20 City Benchmarks):**
+### Phase 1: Supabase Free Database
+1. Verify the owner has at most 2 active Free Supabase projects.
+2. Apply SQL from **this repository only**, with `psql -v ON_ERROR_STOP=1`:
+   - **Fresh, empty database:** `supabase/schema.sql`, then `supabase/seed.sql`.
+   - **Existing database:** do **not** re-run `schema.sql`. Apply only the missing files in `supabase/migrations/`, in filename order, one file per transaction, after rehearsing them on a disposable PostgreSQL copy with Supabase roles and a restore point. Follow the checklist in `tests/checkout.md` and stop on any conflict.
+   - Application code that calls the new database functions (for example `lookup_private_audit`) must not be deployed before those migrations are applied.
+3. **Verification Gate 1 (60 fault codes and 20 city benchmarks):**
 ```bash
 curl -sS "${NEXT_PUBLIC_SUPABASE_URL}/rest/v1/fault_codes?select=id" \
   -H "apikey: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}" | jq 'length'
@@ -100,88 +128,113 @@ curl -sS "${NEXT_PUBLIC_SUPABASE_URL}/rest/v1/city_cost_benchmarks?select=id" \
 # Expected output: 20
 ```
 
-### Phase 2: Configure `.env.local` & Local Production Build Gate
-1. Write `.env.local` (and `.dev.vars` if testing Wrangler locally) with `NEXT_PUBLIC_SITE_URL=https://hvaccodecheck.com` plus the keys from Section 3.
-2. Run typecheck and Next.js build verification:
+### Phase 2: `.env.local` & Local Build Gate
+1. Write `.env.local` (and `.dev.vars` for local Wrangler testing) with the Section 3 current-release values. Never commit or upload these files.
+2. Run every gate; all must exit `0`:
 ```bash
 npx tsc --noEmit
+npm test   # offline, synthetic fixtures only
 npm run build
+npm run build:cf
+npx wrangler deploy --dry-run --minify
 ```
-- **Verification Gate 2:** Both commands must exit with code `0` before any cloud deployment is attempted.
-
-### Phase 3: Initialize Private GitHub Repository & Free Keepalive Secrets
+3. Local smoke test (two terminals):
 ```bash
-if [ ! -d .git ]; then
-  git init -b main
-  git add .
-  git commit -m "Initial production build for hvaccodecheck.com (permanent-free stack)"
-fi
+npm run start -- -H 127.0.0.1 -p 3000
+npm run verify -- http://127.0.0.1:3000
+```
+- **Verification Gate 2:** every command passes and every local check prints `[PASS]` before any cloud deployment.
 
+### Phase 3: GitHub Repository & Backup Workflow
+- The private repository already exists (`origin`). **Do not run `gh repo create`.** Only if no remote exists, ask the owner before creating one:
+```bash
 gh repo create hvaccodecheck --private --source=. --remote=origin --push
-gh secret set CRON_SECRET --body "$CRON_SECRET"
-gh secret set APP_HEALTH_URL --body "https://hvaccodecheck.com/api/health"
-gh secret set SUPABASE_URL --body "$NEXT_PUBLIC_SUPABASE_URL"
-gh secret set SUPABASE_SERVICE_ROLE_KEY --body "$SUPABASE_SERVICE_ROLE_KEY"
 ```
-
-### Phase 4A: Deploy via Path A — Cloudflare Workers Free ($0 Hard Cap, Recommended)
-Run the automated Cloudflare Free deploy script:
+- The backup workflow needs exactly these (after owner approval):
 ```bash
-chmod +x scripts/deploy_cloudflare_free.sh
-./scripts/deploy_cloudflare_free.sh
+gh secret set SUPABASE_URL --body "$NEXT_PUBLIC_SUPABASE_URL"
+gh secret set SUPABASE_ANON_KEY --body "$NEXT_PUBLIC_SUPABASE_ANON_KEY"
+gh secret set CRON_SECRET --body "$CRON_SECRET"
+gh variable set ENABLE_HVAC_BACKUP --body true
 ```
-**What this does under the hood:**
-1. Authenticates via `npx wrangler whoami` (prompts `npx wrangler login` if needed).
-2. Builds the OpenNext Worker bundle (`npx @opennextjs/cloudflare build`) using `open-next.config.ts` (`staticAssetsIncrementalCache` — zero paid R2 or Durable Objects required).
-3. Pushes runtime secrets (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `CALL_POSTBACK_SECRET`, `CRON_SECRET`, and optional Stripe keys) via `npx wrangler secret bulk`.
-4. Deploys the Worker (`npx wrangler deploy`) to Cloudflare's global edge on the **Workers Free** plan (`100,000` dynamic requests/day + unlimited static asset requests at `$0.00/mo`).
-5. Binds custom domains `hvaccodecheck.com` and `www.hvaccodecheck.com` automatically inside your Cloudflare zone (configured in `wrangler.jsonc` `routes` / Custom Domains) with automatic Universal SSL.
-6. Sets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in GitHub Actions if provided so `.github/workflows/cloudflare-deploy.yml` auto-deploys on push.
+- **Never store `SUPABASE_SERVICE_ROLE_KEY` in GitHub.** The workflow does not use it.
+
+### Phase 4A: Deploy via Path A — Cloudflare Workers Free (Recommended)
+1. Confirm in the Cloudflare dashboard that the target account is on **Workers Free** (separately from the zone plan).
+2. Confirm `git status --porcelain` is empty and the Phase 1 database matches this commit.
+3. With the owner's go-ahead:
+```bash
+CONFIRMED_WORKERS_FREE=1 npm run deploy:cf
+```
+**What `scripts/deploy_cloudflare_free.sh` does:**
+1. Refuses to run unless `CONFIRMED_WORKERS_FREE=1`.
+2. Refuses an uncommitted tree, or a copy that is not a git checkout. `ALLOW_UNCOMMITTED_DEPLOY=1` overrides this only for changes the owner has approved exactly (Section 0, rule 2).
+3. Reads `.env.local`, requires `NEXT_PUBLIC_SUPABASE_URL` (https), `NEXT_PUBLIC_SUPABASE_ANON_KEY`, a generated `CRON_SECRET` of at least 32 characters and `NEXT_PUBLIC_SITE_URL=https://hvaccodecheck.com`, refuses call-tracking IDs, and writes only those three secrets to a private temp file that is deleted on exit.
+4. Runs `tsc --noEmit`, `npm test`, `npm run build` and `npm run build:cf`.
+5. Copies the prerendered pages into the Worker's assets with `opennextjs-cloudflare populateCache remote`. `wrangler deploy` alone would ship the read-only cache empty, and every page would be rendered again on each request.
+6. Seals the bundle with `scripts/release_env.mjs seal` (Section 3): private settings are removed from it and the deploy stops if one is still found.
+7. Runs `wrangler deploy --dry-run`, then `wrangler deploy` with the `hvaccodecheck` profile and only those three secrets.
+8. Binds `hvaccodecheck.com` and `www.hvaccodecheck.com` as Custom Domains from `wrangler.jsonc` (Universal SSL).
+9. Runs `scripts/verify_deployment.sh https://hvaccodecheck.com`.
+
+Pushing to GitHub does not deploy.
 
 ### Phase 4B: Deploy via Path B — Fly.io Free Plan (Only If Explicitly Selected)
-If deploying to Fly.io instead of Cloudflare Workers:
 ```bash
-chmod +x scripts/deploy_fly_free.sh
-./scripts/deploy_fly_free.sh hvaccodecheck hvaccodecheck
+CONFIRMED_FLY_FREE=1 ./scripts/deploy_fly_free.sh hvaccodecheck hvaccodecheck
 ```
-**Mandatory Guardrails Enforced by `scripts/deploy_fly_free.sh`:**
-1. Lists existing apps in the personal Fly org (`fly apps list`) and warns if other active apps share the `$5/mo` allowance.
-2. Allocates ONLY `--shared` IPv4 (`$0`) and Anycast IPv6 (`$0`) — **never** dedicated IPv4 (`$2/mo`).
-3. Confirms `fly.toml` enforces `min_machines_running = 0`, `auto_stop_machines = "stop"`, `memory = "512mb"`, and zero `[mounts]` volumes.
-4. Builds remotely (`DOCKER_BUILD=1` inside `Dockerfile` enabling `output: "standalone"`), imports `.env.local` secrets, and issues free Let's Encrypt certs (`fly certs add hvaccodecheck.com` and `fly certs add www.hvaccodecheck.com`, first 10 single-hostname certs are free).
-5. Prints exact Cloudflare DNS records (`@` A -> shared IPv4, `@` AAAA -> IPv6, `www` CNAME -> `<app>.fly.dev`, `_fly-ownership` TXT, `@` CAA -> `0 issue "letsencrypt.org"`) with Cloudflare Proxy set to **DNS Only (Grey Cloud)** until `fly certs check hvaccodecheck.com` reports `Issued`.
+**Guardrails enforced by `scripts/deploy_fly_free.sh`:**
+1. Refuses to run unless `CONFIRMED_FLY_FREE=1`. Set it only after confirming the Section 2 conditions: a card-verified org, no trial, and unused monthly credit. Also refuses an uncommitted tree.
+2. Confirms `fly.toml` enforces `min_machines_running = 0`, `auto_stop_machines = "stop"`, `memory = "512mb"`, and zero `[mounts]` volumes, before it creates anything on Fly.
+3. Lists existing apps in the personal Fly org (`fly apps list`), because every app shares the `$5/mo` allowance.
+4. Allocates ONLY `--shared` IPv4 (`$0`) and Anycast IPv6 (`$0`) — **never** dedicated IPv4 (`$2/mo`).
+5. Imports only the three current-release runtime settings as Fly secrets, never the whole `.env.local`. Passes the two public Supabase settings as build args so the image prerenders the catalog from the database.
+6. Targets the app with `-a` and does not rewrite `fly.toml`.
+7. Builds remotely (`DOCKER_BUILD=1` enabling `output: "standalone"`) and issues free Let's Encrypt certs for both hostnames.
+8. Prints the Cloudflare DNS records to add, with the proxy set to **DNS Only (Grey Cloud)** until `fly certs check hvaccodecheck.com` reports `Issued`.
 
-### Phase 5: Wire Zero-Monthly-Fee Monetization & Search Console
-1. **Stripe ($0/mo base fee):**
-   - In Stripe Dashboard -> Developers -> Webhooks, add endpoint `https://hvaccodecheck.com/api/webhooks/stripe` listening to `checkout.session.completed`.
-   - Store `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` in your active host (`npx wrangler secret put ...` or `fly secrets set ...`).
-2. **Marketcall Pay-Per-Call ($0/mo native DNI):**
-   - In Marketcall Publisher Dashboard, join a US Residential HVAC inbound call offer, add `hvaccodecheck.com` under *Call Tracking -> Sites* (DOM selector: `a.hvac-dni-phone`), and set Server Postback URL to:
-     `https://hvaccodecheck.com/api/webhooks/call-postback?token=<CALL_POSTBACK_SECRET>&subid={subid}&payout={payout}&status={status}`
-   - Update `NEXT_PUBLIC_MC_SITE_ID` and `NEXT_PUBLIC_MC_CAMPAIGN_ID` and redeploy once.
-3. **Google Search Console ($0/mo):**
-   - Add domain property `hvaccodecheck.com` in Google Search Console (1-click auto-verified via Cloudflare DNS) and submit `https://hvaccodecheck.com/sitemap.xml`.
+### Phase 5: Monetization & Search Console
+1. **Google Search Console ($0/mo):** add the domain property `hvaccodecheck.com` (verified through Cloudflare DNS) and submit `https://hvaccodecheck.com/sitemap.xml`.
+2. **Stripe — OFF in this release.** Enable only with the owner's explicit approval, in this order:
+   1. Finish and commit the checkout code; `node --test tests/checkout.test.cjs` passes.
+   2. Rehearse and apply the `supabase/migrations/` files (Phase 1) and verify the PostgREST schema cache.
+   3. Verify the intended direct account and mode independently. In Stripe -> Workbench -> Webhooks, create a **snapshot** event destination for **Your account** at `https://hvaccodecheck.com/api/webhooks/stripe` subscribed to **all three** events:
+      - `checkout.session.completed`
+      - `checkout.session.async_payment_succeeded`
+      - `checkout.session.async_payment_failed`
 
-### Phase 6: Mandatory Post-Deploy Verification Suite
-Run the automated 8-point smoke test against the live domain:
+      Subscribing to `checkout.session.completed` alone leaves delayed (bank) payments permanently locked.
+   4. Enroll the webhook and API pins (`tests/checkout.md`), then extend the release script, with owner review, to pass the Section 3 Stripe settings.
+   5. Deploy with `ENABLE_STRIPE_PAYMENTS` still off. Confirm the webhook accepts a signed test delivery in test mode.
+   6. Switch `ENABLE_STRIPE_PAYMENTS=true` only after reconciliation is complete and the owner approves.
+3. **Marketcall — OFF in this release.** When approved: join a US Residential HVAC inbound call offer, add `hvaccodecheck.com` under *Call Tracking -> Sites* (DOM selector `a.hvac-dni-phone`), set the server postback to `https://hvaccodecheck.com/api/webhooks/call-postback?token=<CALL_POSTBACK_SECRET>&subid={subid}&payout={payout}&status={status}`, then, with owner review, extend `scripts/release_env.mjs` to allow the two `NEXT_PUBLIC_MC_*` IDs and to send `CALL_POSTBACK_SECRET` and `SUPABASE_SERVICE_ROLE_KEY` as runtime secrets, set the IDs and redeploy. The postback answers `401` without its secret, `503` without the service-role key and `400` for a payout that is not a dollar amount.
+
+### Phase 6: Post-Deploy Verification Suite
 ```bash
-chmod +x scripts/verify_deployment.sh
-./scripts/verify_deployment.sh https://hvaccodecheck.com
+npm run verify -- https://hvaccodecheck.com
 ```
-Do **not** report completion to the human until all 8 checks return `[PASS]`:
-1. `GET /` returns HTTP `200` and contains `HVACCodeCheck`.
-2. `GET /api/health` returns HTTP `200` and `"dbConnected":true`.
-3. `GET /codes/carrier/code-33` returns HTTP `200` and contains `FAQPage` + `TechArticle` JSON-LD.
-4. `GET /codes/trane/5-blinks` returns HTTP `200` and renders the `Critical Safety Lockout` banner (DIY repair steps hidden).
-5. `GET /costs/ac-replacement/arizona/phoenix` returns HTTP `200` and `$7,800`.
-6. `GET /sitemap.xml` returns HTTP `200` with >= 80 `<url>` entries pointing to `https://hvaccodecheck.com`.
-7. `GET /privacy`, `/terms`, and `/disclosure` all return HTTP `200`.
-8. `https://www.hvaccodecheck.com` returns HTTP `308` permanent redirect to `https://hvaccodecheck.com`.
+Do **not** report completion until all 10 checks print `[PASS]`:
+1. `homepage` — `GET /` returns `200` and contains `HVACCodeCheck`.
+2. `database` — `GET /api/health` returns `200` with `"dbConnected":true`.
+3. `carrier` — `/codes/carrier/code-33` contains `FAQPage` and `TechArticle` JSON-LD.
+4. `trane` — `/codes/trane/5-blinks` shows `Critical Safety Lockout` and `Immediate Precautions` and hides DIY checks.
+5. `phoenix` — `/costs/ac-replacement/arizona/phoenix` contains `$7,800`.
+6. `sitemap` — `/sitemap.xml` has >= 80 unique paths, all on `https://hvaccodecheck.com`.
+7. `legal` — `/privacy`, `/terms` and `/disclosure` return `200`.
+8. `redirect` — `https://www.hvaccodecheck.com` returns `308` to `https://hvaccodecheck.com/`.
+9. `checklists` — `/`, `/quote-check` and >= 20 city pages each show the nine-item checklist, scope score and Clear button, with no upload field or AI-analysis claim.
+10. `faultChecklists` — >= 60 fault pages each link to the `/quote-check` checklist with no upload field.
 
 ---
 
-## 5. Troubleshooting & Edge-Case Recovery for the AI Agent
+## 5. Troubleshooting & Edge-Case Recovery
 
-- **Gemini Free Tier `429 RESOURCE_EXHAUSTED`:** Normal if >10–15 quote uploads occur within 60 seconds on the unpaid AI Studio tier. `/api/audit` catches 429s and returns a clean user-facing retry message (`status: 429`). Do NOT attach a GCP billing card to "fix" this unless the human explicitly instructs you to move to paid Tier 1.
-- **Supabase Free 7-Day Pause Warning Email:** Verify `.github/workflows/supabase-keepalive.yml` is enabled in the GitHub Actions tab. It executes a real `SELECT` against `fault_codes` and archives JSON table snapshots every Monday and Thursday at 09:00 UTC.
-- **Cloudflare Workers `1102` CPU Limit (10ms CPU cap on Workers Free):** On Workers Free, network wait time (waiting for Supabase REST or Gemini API) does **not** count toward the 10ms CPU limit—only active JS parsing/crypto counts. Avoid adding heavy synchronous PDF-rendering or image-resizing libraries inside Worker routes; pass raw uploaded bytes directly to Gemini as implemented in `src/app/api/audit/route.ts`.
+- **Supabase Free 7-day pause warning:** confirm the repository variable `ENABLE_HVAC_BACKUP` is `true` and the `Supabase health and public catalog backup` workflow is enabled. It reads `fault_codes` and `city_cost_benchmarks` and checks `/api/health` every Monday and Thursday at 09:00 UTC, keeping JSON artifacts for 30 days.
+- **Stripe webhook returns 503 on every delivery:** one of `STRIPE_EXPECTED_ACCOUNT_ID`, `STRIPE_EXPECTED_MODE`, `STRIPE_WEBHOOK_SECRET` or `STRIPE_WEBHOOK_PIN` is missing or does not match. This fails closed on purpose. Fix the configuration, then resend undelivered events (Dashboard: up to 15 days; Stripe CLI: up to 30 days).
+- **Gemini Free Tier `429 RESOURCE_EXHAUSTED`:** only relevant if uploads are enabled later. `/api/audit` returns a clean retry message. Do NOT attach a billing card unless the owner explicitly moves to a paid tier.
+- **Cloudflare Workers `1102` CPU limit (10 ms CPU on Workers Free):** network wait time does not count; only active JS parsing/crypto does. Avoid heavy synchronous PDF-rendering or image-resizing libraries in Worker routes.
+- **Deploy script stops with "Verify the target account uses Workers Free":** check the plan in the dashboard first, then rerun with `CONFIRMED_WORKERS_FREE=1`.
+- **Deploy script stops with "Uncommitted changes":** commit first (Section 0, rule 2). Use `ALLOW_UNCOMMITTED_DEPLOY=1` only for changes the owner has approved exactly.
+- **Deploy script stops with "Release check failed":** the message names a setting or a file, never a value. Fix `.env.local` (missing value, wrong site URL, placeholder or short `CRON_SECRET`, a call-tracking ID that must stay empty). If it says "Private settings found in the bundle", do not deploy: a private value was compiled into the build output. Tell the owner.
+- **A catalog change in Supabase does not show on the site:** catalog pages are prerendered at build time. Redeploy (Phase 4A) to refresh them.
+- **Checking that pages come from the prerender cache:** a prerendered page answers with the header `x-opennext-cache: HIT` on Cloudflare. If a catalog page lacks it, the cache was not uploaded: deploy with the script, never with `wrangler deploy` alone. Local `wrangler dev` always presents requests as `hvaccodecheck.com`, so test the `www` redirect with `npm run start` as in Phase 2.

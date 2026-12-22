@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
     const auditId = audit.id;
     const stripe = new Stripe(key);
 
-    type Action = "reserve" | "rotate" | "dispatch" | "inspect" | "bind" | "release" | "uncertain";
+    type Action = "reserve" | "rotate" | "begin_create" | "inspect" | "bind" | "bind_pending" | "bind_paid" | "release" | "uncertain";
     async function step(action: Action, attempt: string, session: string | null, previous: string | null = null) {
       const { data, error } = await db.rpc("hvac_checkout_step", {
         p_action: action, p_audit: auditId, p_account: account, p_live: live,
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
         return inProgress();
       const state = await step("inspect", current.checkout_attempt, current.stripe_session_id);
       if (state !== "eligible") return stopped(state);
-      const bound = await readBoundSession(db, stripe, auditId, account, live, amount, current.stripe_session_id);
+      const { session: bound } = await readBoundSession(db, stripe, auditId, account, live, amount, current.stripe_session_id);
       return await release(bound, current.checkout_attempt);
     }
 
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
       if (!audit.checkout_attempt || await sessionConflict(db, auditId, audit.stripe_session_id)) return review();
       const state = await step("inspect", audit.checkout_attempt, audit.stripe_session_id);
       if (state !== "eligible") return stopped(state);
-      const previous = await readBoundSession(db, stripe, auditId, account, live, amount, audit.stripe_session_id);
+      const { session: previous } = await readBoundSession(db, stripe, auditId, account, live, amount, audit.stripe_session_id);
       if (previous.status === "open") return await release(previous, audit.checkout_attempt);
       // No failure snapshot proves finality. Only rotate a provider-expired,
       // unpaid session explicitly lacking a PaymentIntent and any failure marker.
@@ -123,12 +123,15 @@ export async function POST(req: NextRequest) {
     }
     if (!canPurchase(audit.expires_at)) return unavailable();
     const attempt = audit.checkout_attempt;
-    const permission = await step("dispatch", attempt, null);
+    // A fresh per-request marker protects the interval between provider create
+    // and binding. The provider key remains stable across retries.
+    const check = randomUUID();
+    const permission = await step("begin_create", attempt, null, check);
     if (permission === "changed") return await winner(await readBack());
     if (permission !== "eligible") return stopped(permission);
     // Even if the uncertainty write fails, the committed dispatch remains
     // evidence that a create could have reached the processor.
-    const uncertain = () => step("uncertain", attempt, null).catch(() => null);
+    const uncertain = () => step("uncertain", attempt, null, check).catch(() => null);
     const returnUrl = RETURN_URL + "?ref=" + audit.id;
     const params: Stripe.Checkout.SessionCreateParams = {
       mode: "payment",
@@ -151,20 +154,32 @@ export async function POST(req: NextRequest) {
     try {
       session = await stripe.checkout.sessions.create(params, { idempotencyKey: SITE + ":" + audit.checkout_attempt });
     } catch (error) {
+      await uncertain();
       if (error && typeof error === "object" && "code" in error && error.code === "idempotency_key_in_use")
         return await winner(await readBack());
-      await uncertain();
       throw error;
     }
 
+    const signal = session.payment_status === "paid" ? "bind_paid" :
+      session.status === "complete" && session.payment_status === "unpaid" ? "bind_pending" : null;
     if (!matchesMode(session, live) || !session.id || session.amount_total !== amount || session.currency !== "usd" ||
         session.mode !== "payment" || session.metadata?.site_id !== SITE ||
         session.metadata.audit_id !== audit.id) {
-      await uncertain();
+      if (!signal) await uncertain();
       return unavailable();
     }
     if (await sessionConflict(db, auditId, session.id)) return review();
-    const outcome = await step("bind", attempt, session.id).catch(() => null);
+    const outcome = await step(signal ?? "bind", attempt, session.id, check).catch(() => null);
+    // Never clear a completed response's hold on an ambiguous write, and never
+    // let a later open/expired retrieval supersede it. A separate verified
+    // settlement via the status route or webhook can still grant access.
+    if (signal) {
+      if (!outcome) {
+        diagnostic("save_uncertain", session.id);
+        return unavailable();
+      }
+      return outcome === "bound" ? review() : stopped(outcome);
+    }
     if (outcome && outcome !== "bound") return stopped(outcome);
     if (!outcome) {
       let current;

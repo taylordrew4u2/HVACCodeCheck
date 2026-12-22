@@ -1,41 +1,65 @@
 #!/usr/bin/env bash
 set -euo pipefail
+cd "$(dirname "$0")/.."
 
+# Usage: deploy_fly_free.sh [repository-name] [fly-app-name]. The first argument is unused.
 DOMAIN="hvaccodecheck.com"
-REPO_NAME="${1:-hvaccodecheck}"
 FLY_APP_NAME="${2:-hvaccodecheck}"
+
+[[ "${CONFIRMED_FLY_FREE:-}" == "1" ]] || {
+  echo "Path B is off by default. Confirm the Fly org is card-verified, not on a trial and has unused monthly credit (AGENTS.md section 2), then set CONFIRMED_FLY_FREE=1."
+  exit 1
+}
+# AGENTS.md section 0: deploy a committed git checkout, never a zip or a dirty tree.
+if [[ "${ALLOW_UNCOMMITTED_DEPLOY:-}" != "1" ]]; then
+  changes="$(git status --porcelain)" || {
+    echo "Not a git checkout. Deploy from a clone of the repository."
+    exit 1
+  }
+  [[ -z "$changes" ]] || {
+    echo "Uncommitted changes. Commit them first, or set ALLOW_UNCOMMITTED_DEPLOY=1 once the owner approves these exact changes."
+    exit 1
+  }
+fi
 
 echo "==> [Path B: Fly.io Free Plan] Running Permanent-Free Guardrail Checks..."
 command -v fly >/dev/null 2>&1 || { echo "Install Fly CLI: brew install flyctl && fly auth login"; exit 1; }
 
-if grep -q "\[mounts\]" fly.toml; then
-  echo "ABORT: Persistent volume detected in fly.toml ($0.15/GB/mo). Remove [mounts] to keep stopped Machine near $0."
+if grep -q '\[mounts\]' fly.toml; then
+  echo 'ABORT: Persistent volume detected in fly.toml ($0.15/GB/mo). Remove [mounts] to keep a stopped Machine near $0.'
   exit 1
 fi
+for setting in 'min_machines_running = 0' 'auto_stop_machines = "stop"' 'memory = "512mb"'; do
+  grep -qF "$setting" fly.toml || {
+    echo "ABORT: fly.toml must keep '$setting' to stay inside the Fly free allowance."
+    exit 1
+  }
+done
 
-if ! grep -q 'min_machines_running = 0' fly.toml; then
-  echo "ABORT: min_machines_running must be 0 in fly.toml to stay safely inside Fly Free $5/mo allowance."
-  exit 1
-fi
+# Only the current release's runtime settings leave this machine. Validate them before changing anything on Fly.
+secrets="$(node scripts/release_env.mjs dotenv)"
 
-echo "==> Auditing existing apps in your Fly.io organization (remember $5/mo Free allowance is shared across org):"
+echo '==> Auditing existing apps in your Fly.io organization (the $5/mo allowance is shared across the org):'
 fly apps list || true
 
-sed -i.bak "s/^app = .*/app = \"$FLY_APP_NAME\"/" fly.toml && rm -f fly.toml.bak
 if ! fly status -a "$FLY_APP_NAME" >/dev/null 2>&1; then
   fly apps create "$FLY_APP_NAME"
 fi
 
-echo "==> Allocating ONLY free --shared IPv4 and free Anycast IPv6 (NEVER paid $2/mo dedicated IPv4)..."
+echo '==> Allocating ONLY free --shared IPv4 and free Anycast IPv6 (NEVER paid $2/mo dedicated IPv4)...'
 fly ips allocate-v4 --shared -a "$FLY_APP_NAME" || true
 fly ips allocate-v6 -a "$FLY_APP_NAME" || true
 
-if [ -f .env.local ]; then
-  grep -v '^#' .env.local | grep -v '^$' | fly secrets import -a "$FLY_APP_NAME"
-fi
+printf '%s\n' "$secrets" | fly secrets import -a "$FLY_APP_NAME"
+
+# The image prerenders the catalog, so the build needs the public Supabase settings. Secrets never become build args.
+build_args=()
+while IFS= read -r line; do
+  case "$line" in NEXT_PUBLIC_*) build_args+=(--build-arg "$line") ;; esac
+done <<< "$secrets"
 
 echo "==> Building remotely with DOCKER_BUILD=1 and deploying..."
-fly deploy --remote-only -a "$FLY_APP_NAME"
+fly deploy --remote-only -a "$FLY_APP_NAME" "${build_args[@]}"
 
 echo "==> Provisioning free Let's Encrypt single-hostname certs (first 10 free on Fly Free plan)..."
 fly certs add "$DOMAIN" -a "$FLY_APP_NAME" || true

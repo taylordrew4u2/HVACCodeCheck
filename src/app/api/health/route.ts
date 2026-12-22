@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sameSecret } from "@/lib/secrets";
 import { getSupabaseAdmin, getSupabasePublic } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -14,9 +15,7 @@ export async function GET(req: NextRequest) {
 
   let purgedFiles = 0;
   if (wantsCleanup) {
-    const cronSecret = process.env.CRON_SECRET;
-    const provided = req.headers.get("x-cron-secret");
-    if (cronSecret && provided === cronSecret) {
+    if (sameSecret(req.headers.get("x-cron-secret"), process.env.CRON_SECRET)) {
       try {
         const admin = getSupabaseAdmin();
         const { data: list } = await admin.storage.from("quote-uploads").list("tmp", { limit: 100 });

@@ -80,6 +80,9 @@ const checks = {
       assert.equal(boxes.length, 9, path + ' expected nine checklist items')
       assert.match(main, /<progress\b[^>]*aria-label="Scope score"/i, path + ' missing scope score')
       assert.match(main, /<button\b[^>]*>Clear answers<\/button>/i, path + ' missing clear button')
+      assert.match(main, /<button\b[^>]*\sdisabled\b[^>]*>Print checklist<\/button>/i, path + ' print must start disabled')
+      assert(main.includes('Check at least one item to print.'), path + ' missing print instructions')
+      assert.doesNotMatch(await get(path), /<article\b[^>]*\bquote-print-sheet\b/i, path + ' has an empty printable sheet')
     }
   },
   async faultChecklists() {

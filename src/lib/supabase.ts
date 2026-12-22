@@ -6,7 +6,12 @@ export function getSupabasePublic(): SupabaseClient | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anon) return null;
-  return createClient(url, anon, { auth: { persistSession: false } });
+  try {
+    return createClient(url, anon, { auth: { persistSession: false } });
+  } catch {
+    // createClient throws on a malformed URL. Readers then use the bundled catalog; /api/health reports dbConnected false.
+    return null;
+  }
 }
 
 export function getSupabaseAdmin(): SupabaseClient {

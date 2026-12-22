@@ -5,23 +5,30 @@ cd "$(dirname "$0")/.."
   echo "Verify the target account uses Workers Free and set CONFIRMED_WORKERS_FREE=1."
   exit 1
 }
+# AGENTS.md section 0: deploy a committed git checkout, never a zip or a dirty tree.
+if [[ "${ALLOW_UNCOMMITTED_DEPLOY:-}" != "1" ]]; then
+  changes="$(git status --porcelain)" || {
+    echo "Not a git checkout. Deploy from a clone of the repository."
+    exit 1
+  }
+  [[ -z "$changes" ]] || {
+    echo "Uncommitted changes. Commit them first, or set ALLOW_UNCOMMITTED_DEPLOY=1 once the owner approves these exact changes."
+    exit 1
+  }
+fi
 umask 077
-tmp="$(mktemp -d)"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/hvac-deploy.XXXXXX")"
 trap 'rm -f "$tmp/runtime.json"; rmdir "$tmp"' EXIT
-node --input-type=module - "$tmp/runtime.json" <<'JS'
-import { parseEnv } from 'node:util'
-import { readFileSync, writeFileSync } from 'node:fs'
-const env = parseEnv(readFileSync('.env.local','utf8'))
-const required = ['NEXT_PUBLIC_SUPABASE_URL','NEXT_PUBLIC_SUPABASE_ANON_KEY',
-  'CRON_SECRET']
-const missing = required.filter(key => !env[key]?.trim())
-if (missing.length) throw Error('Missing settings: ' + missing.join(', '))
-if (env.NEXT_PUBLIC_SITE_URL !== 'https://hvaccodecheck.com') throw Error('Wrong site URL')
-writeFileSync(process.argv[2], JSON.stringify(Object.fromEntries(required.map(k => [k,env[k]]))))
-JS
+node scripts/release_env.mjs prepare "$tmp/runtime.json"
 npx --no-install tsc --noEmit
+npm test
 npm run build
 npm run build:cf
+# The build leaves prerendered pages outside the Worker's assets. Without this copy the
+# read-only cache ships empty and every page is rendered again on each request.
+npx --no-install opennextjs-cloudflare populateCache remote
+# OpenNext copies every .env.local value into the bundle. Keep only the public ones.
+node scripts/release_env.mjs seal
 node_modules/.bin/wrangler deploy --profile hvaccodecheck --dry-run --minify
 node_modules/.bin/wrangler deploy --profile hvaccodecheck --minify --secrets-file "$tmp/runtime.json"
 bash scripts/verify_deployment.sh https://hvaccodecheck.com

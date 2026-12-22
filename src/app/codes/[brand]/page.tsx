@@ -1,10 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { listFaultCodesByBrand } from "@/lib/supabase";
+import { equipmentLabel } from "@/lib/format";
+import { listAllFaultCodes, listFaultCodesByBrand } from "@/lib/supabase";
 
 interface Props { params: Promise<{ brand: string }> }
 function formatBrand(slug: string): string { return slug.charAt(0).toUpperCase() + slug.slice(1).toLowerCase(); }
+
+// Prerender every brand at build time. The Cloudflare build serves prerendered pages from a read-only cache.
+export async function generateStaticParams() {
+  const codes = await listAllFaultCodes();
+  return Array.from(new Set(codes.map((c) => c.brand)), (brand) => ({ brand }));
+}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { brand } = await params;
@@ -42,7 +49,7 @@ export default async function BrandCodesPage({ params }: Props) {
               </div>
               <p className="mt-2 text-sm font-medium text-slate-700">{c.meaning}</p>
             </div>
-            <p className="mt-3 text-xs text-slate-500">Board family: {c.board_family || "Standard Integrated Control"} &bull; {c.equipment_type.replace("_", " ")}</p>
+            <p className="mt-3 text-xs text-slate-500">Board family: {c.board_family || "Standard Integrated Control"} &bull; {equipmentLabel(c.equipment_type)}</p>
           </Link>
         ))}
       </div>

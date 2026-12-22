@@ -10,6 +10,10 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(url, 308);
   }
   const response = NextResponse.next();
+  // No page here is meant to be embedded by another site or have its content type guessed.
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
   if (req.nextUrl.pathname.startsWith("/quote-check/report/") || req.nextUrl.pathname === "/quote-check/return") {
     response.headers.set("Cache-Control", "private, no-store");
     response.headers.set("Referrer-Policy", "no-referrer");
