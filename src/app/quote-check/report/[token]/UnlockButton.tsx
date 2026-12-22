@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 
-export function UnlockButton({ token, expectedCents }: { token: string; expectedCents: number }) {
+export function UnlockButton({ token, expectedCents, label = "Unlock Full Audit & Contractor Script" }: { token: string; expectedCents: number; label?: string }) {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -27,7 +27,7 @@ export function UnlockButton({ token, expectedCents }: { token: string; expected
   return (
     <div className="space-y-2">
       <button onClick={startCheckout} disabled={loading} className="w-full rounded-xl bg-amber-500 px-6 py-3.5 text-base font-extrabold text-slate-950 shadow hover:bg-amber-400 disabled:opacity-60 sm:w-auto">
-        {loading ? "Redirecting to Stripe Checkout..." : "Unlock Full Audit & Contractor Script"}
+        {loading ? "Redirecting to Stripe Checkout..." : label}
       </button>
       {err && <p className="text-xs text-red-600">{err}</p>}
     </div>

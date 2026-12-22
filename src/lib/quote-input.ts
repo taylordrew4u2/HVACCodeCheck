@@ -13,3 +13,12 @@ export function parseHomeSqft(value: unknown): number | null {
   const sqft = Math.round(Number(text));
   return sqft >= 100 && sqft <= 50000 ? sqft : null;
 }
+
+// A typed quote total: digits with an optional $ and thousands commas, kept as whole dollars.
+export function parseQuoteTotal(value: unknown): number | null {
+  const text = typeof value === "number" ? String(value)
+    : typeof value === "string" ? value.trim().replace(/^\$\s*/, "").replace(/,/g, "") : "";
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null;
+  const dollars = Math.round(Number(text));
+  return dollars >= 500 && dollars <= 250000 ? dollars : null;
+}

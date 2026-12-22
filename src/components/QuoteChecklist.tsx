@@ -1,20 +1,9 @@
 "use client";
 import { useId, useState } from "react";
 import { createPortal } from "react-dom";
+import { CHECKLIST_ITEMS as items } from "@/lib/checklist";
 import { computeScopeScore } from "@/lib/scorer";
 import type { ScopeFlags } from "@/lib/types";
-
-const items = {
-  permit_and_inspection_included: "Permit and final inspection",
-  manual_j_load_calc_mentioned: "Manual J sizing calculation",
-  labor_warranty_stated: "Length of labor warranty",
-  parts_warranty_stated: "Parts and compressor warranty terms",
-  warranty_registrar_stated: "Who registers the warranty and when",
-  line_set_plan_specified: "Plan for replacing or reusing refrigerant lines",
-  electrical_work_specified: "Electrical work included in the price",
-  itemized_labor_vs_materials: "Separate equipment and labor costs",
-  old_unit_disposal_included: "Refrigerant recovery and old unit removal",
-} satisfies Record<keyof ScopeFlags, string>;
 
 const fields = Object.keys(items) as (keyof ScopeFlags)[];
 const empty = Object.fromEntries(fields.map(field => [field, false])) as Record<keyof ScopeFlags, boolean>;

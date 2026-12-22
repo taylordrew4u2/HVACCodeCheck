@@ -52,6 +52,9 @@ export interface ExtractedEquipment {
   efficiency_rating: string | null;
 }
 
+// Job types a homeowner can pick on the typed report form.
+export type TypedJob = CityCostBenchmark["service_type"] | "ac-and-furnace";
+
 export interface ExtractedQuote {
   job_type: "repair" | "replacement" | "maintenance" | "unknown";
   total_quoted_usd: number | null;
@@ -59,6 +62,8 @@ export interface ExtractedQuote {
   scope_flags: ScopeFlags;
   exclusions_or_fine_print: string[];
   ambiguous_line_items: string[];
+  // Present only when the homeowner typed the answers. The site never saw the quote itself.
+  typed?: { job: TypedJob; job_label: string };
 }
 
 export interface ScoreDeduction {
