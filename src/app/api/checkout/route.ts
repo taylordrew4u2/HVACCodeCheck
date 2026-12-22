@@ -1,48 +1,203 @@
+import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { sessionConflict, canPurchase, diagnostic, withinRetryWindow, matchesMode, salesConfig, priceCents, RETURN_COOKIE, RETURN_URL, signReturn, SITE, TTL } from "@/lib/checkout";
 
 export const runtime = "nodejs";
+const fields = "id,is_paid,expires_at,checkout_reserved_at,checkout_failed_intent,stripe_session_id,checkout_attempt,checkout_amount,checkout_currency";
+const changed = () => NextResponse.json({ error: "The price has changed. Refresh your report to review it before paying." }, { status: 409 });
+const inProgress = () => NextResponse.json({ error: "Checkout is already in progress. Wait a moment, then refresh your report." }, { status: 409 });
+const review = () => NextResponse.json({ error: "This payment needs review. Please do not pay again." }, { status: 409 });
+const unavailable = () => NextResponse.json({ error: "Checkout temporarily unavailable" }, { status: 503 });
 
 export async function POST(req: NextRequest) {
+  const config = salesConfig();
+  if (!config) return unavailable();
+  const { key, account, live } = config;
+  const { token, expectedCents } = (await req.json().catch(() => null)) ?? {};
+  if (typeof token !== "string" || !/^[a-f0-9]{48}$/.test(token))
+    return NextResponse.json({ error: "Invalid report token" }, { status: 400 });
+
   try {
-    const stripeKey = process.env.STRIPE_SECRET_KEY;
-    if (!stripeKey) return NextResponse.json({ error: "Stripe unlock will activate once STRIPE_SECRET_KEY is added." }, { status: 500 });
+    const db = getSupabaseAdmin();
+    const lookup = await db.rpc("lookup_private_audit", { report_token: token }).select(fields).maybeSingle();
+    if (lookup.error) return unavailable();
+    let audit = lookup.data;
+    if (!audit) return NextResponse.json({ error: "Report not found" }, { status: 404 });
+    if (audit.is_paid) return NextResponse.json({ paid: true });
+    if (!canPurchase(audit.expires_at))
+      return NextResponse.json({ error: "Checkout is closed for this report." }, { status: 410 });
+    const amount = priceCents(audit.checkout_amount);
+    if (expectedCents !== amount) return changed();
+    if (audit.checkout_attempt && (audit.checkout_amount !== amount || audit.checkout_currency !== "usd"))
+      return unavailable();
+    const auditId = audit.id;
+    const stripe = new Stripe(key);
 
-    const { token } = (await req.json()) as { token?: string };
-    if (!token) return NextResponse.json({ error: "Missing report token" }, { status: 400 });
+    type Action = "reserve" | "rotate" | "dispatch" | "inspect" | "bind" | "release" | "uncertain";
+    async function step(action: Action, attempt: string, session: string | null, previous: string | null = null) {
+      const { data, error } = await db.rpc("hvac_checkout_step", {
+        p_action: action, p_audit: auditId, p_account: account, p_live: live,
+        p_amount: amount, p_attempt: attempt, p_session: session, p_previous: previous,
+      });
+      if (error?.code === "23505") return "duplicate_binding";
+      if (error || typeof data !== "string") throw new Error("Checkout decision unavailable");
+      return data;
+    }
 
-    const supabase = getSupabaseAdmin();
-    const { data: audit, error } = await supabase.from("quote_audits").select("id, access_token, is_paid").eq("access_token", token).maybeSingle();
-    if (error || !audit) return NextResponse.json({ error: "Audit report not found" }, { status: 404 });
+    function stopped(state: string) {
+      if (state === "paid") return NextResponse.json({ paid: true });
+      if (state === "changed") return inProgress();
+      if (state === "duplicate_binding") diagnostic("duplicate_binding");
+      if (["review","conflict","duplicate_binding","uncertain","expired"].includes(state)) return review();
+      return unavailable();
+    }
 
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || req.nextUrl.origin;
-    if (audit.is_paid) return NextResponse.json({ url: `${siteUrl}/quote-check/report/${token}` });
+    async function release(session: Stripe.Checkout.Session, attempt: string) {
+      if (session.status !== "open" || session.payment_status !== "unpaid" || !session.url)
+        return inProgress();
+      // A missing or attached intent leaves settlement uncertain. Keep the binding.
+      if (session.payment_intent !== null) return review();
+      const { id: sessionId, url } = session;
+      if (await sessionConflict(db, auditId, sessionId)) return review();
+      const response = NextResponse.json({ url }, { headers: { "Cache-Control": "private, no-store" } });
+      response.cookies.set(RETURN_COOKIE + auditId, signReturn(auditId, token, Date.now() + TTL * 1000), {
+        httpOnly: true, secure: true, sameSite: "lax", path: "/quote-check/return", maxAge: TTL,
+      });
+      // Last awaited decision. This cannot recall a link once release commits.
+      const state = await step("release", attempt, sessionId);
+      return state === "eligible" ? response : stopped(state);
+    }
 
-    const stripe = new Stripe(stripeKey);
-    const priceCents = Number(process.env.STRIPE_AUDIT_PRICE_CENTS || "1500");
+    // Recover only from a fresh, exact binding. Never issue a second create
+    // simply because a write returned no rows or its acknowledgement was lost.
+    const readBack = async () => {
+      const result = await db.from("quote_audits").select(fields).eq("id", auditId).maybeSingle();
+      if (result.error || !result.data || result.data.id !== auditId) throw new Error("Checkout state unavailable");
+      return result.data;
+    };
 
-    const session = await stripe.checkout.sessions.create({
+    async function winner(current: NonNullable<typeof audit>) {
+      if (current.is_paid) return NextResponse.json({ paid: true });
+      if (!canPurchase(current.expires_at)) return unavailable();
+      if (current.checkout_amount !== amount || current.checkout_currency !== "usd") return changed();
+      if (!current.checkout_attempt || !current.stripe_session_id || current.checkout_failed_intent)
+        return inProgress();
+      const state = await step("inspect", current.checkout_attempt, current.stripe_session_id);
+      if (state !== "eligible") return stopped(state);
+      const bound = await stripe.checkout.sessions.retrieve(current.stripe_session_id);
+      if (!matchesMode(bound, live) || bound.id !== current.stripe_session_id || bound.metadata?.site_id !== SITE ||
+          bound.metadata.audit_id !== current.id || bound.mode !== "payment" ||
+          bound.currency !== "usd" || bound.amount_total !== amount) return unavailable();
+      return await release(bound, current.checkout_attempt);
+    }
+
+    if (audit.stripe_session_id) {
+      if (!audit.checkout_attempt || await sessionConflict(db, auditId, audit.stripe_session_id)) return review();
+      const state = await step("inspect", audit.checkout_attempt, audit.stripe_session_id);
+      if (state !== "eligible") return stopped(state);
+      const previous = await stripe.checkout.sessions.retrieve(audit.stripe_session_id);
+      if (!matchesMode(previous, live) || previous.metadata?.site_id !== SITE || previous.metadata.audit_id !== audit.id ||
+          previous.id !== audit.stripe_session_id || previous.mode !== "payment" ||
+          previous.amount_total !== audit.checkout_amount || previous.currency !== audit.checkout_currency)
+        return unavailable();
+      if (previous.status === "open") return await release(previous, audit.checkout_attempt);
+      // No failure snapshot proves finality. Only rotate a provider-expired,
+      // unpaid session explicitly lacking a PaymentIntent and any failure marker.
+      if (previous.status !== "expired" || previous.payment_status !== "unpaid" ||
+          previous.payment_intent !== null) return review();
+    }
+
+    // Reserve once, including the price snapshot. Retries after a timeout use the
+    // same Stripe idempotency key, even if the configured price has changed.
+    if (!audit.checkout_attempt || audit.stripe_session_id) {
+      const attempt = randomUUID();
+      const outcome = await step(audit.stripe_session_id ? "rotate" : "reserve", attempt,
+        audit.stripe_session_id, audit.checkout_attempt).catch(() => null);
+      if (outcome && outcome !== "reserved" && outcome !== "changed") return stopped(outcome);
+      const current = await readBack();
+      if (current.is_paid) return NextResponse.json({ paid: true });
+      if (current.checkout_attempt === audit.checkout_attempt) return unavailable();
+      if (current.checkout_attempt !== attempt || current.stripe_session_id) return await winner(current);
+      audit = current;
+    }
+
+    if (audit.checkout_amount !== amount || audit.checkout_currency !== "usd") return changed();
+    if (!withinRetryWindow(audit.checkout_reserved_at)) {
+      diagnostic("reservation_review", audit.checkout_attempt);
+      return NextResponse.json({ error: "Checkout needs review before another payment attempt." }, { status: 409 });
+    }
+    if (!canPurchase(audit.expires_at)) return unavailable();
+    const attempt = audit.checkout_attempt;
+    const permission = await step("dispatch", attempt, null);
+    if (permission === "changed") return await winner(await readBack());
+    if (permission !== "eligible") return stopped(permission);
+    // Even if the uncertainty write fails, the committed dispatch remains
+    // evidence that a create could have reached the processor.
+    const uncertain = () => step("uncertain", attempt, null).catch(() => null);
+    const returnUrl = RETURN_URL + "?ref=" + audit.id;
+    const params: Stripe.Checkout.SessionCreateParams = {
       mode: "payment",
       line_items: [{
         quantity: 1,
         price_data: {
-          currency: "usd",
-          unit_amount: priceCents,
+          currency: audit.checkout_currency,
+          unit_amount: audit.checkout_amount,
           product_data: {
             name: "Full HVAC Quote Scope Audit & Contractor Verification Script",
             description: "Line-by-line scope omissions, warranty registration checklist, and 6–8 contractor questions.",
           },
         },
       }],
-      metadata: { audit_id: audit.id, access_token: audit.access_token },
-      success_url: `${siteUrl}/quote-check/report/${audit.access_token}?unlocked=1`,
-      cancel_url: `${siteUrl}/quote-check/report/${audit.access_token}`,
-    });
+      metadata: { site_id: SITE, audit_id: audit.id },
+      success_url: returnUrl,
+      cancel_url: returnUrl,
+    };
+    let session: Stripe.Checkout.Session;
+    try {
+      session = await stripe.checkout.sessions.create(params, { idempotencyKey: SITE + ":" + audit.checkout_attempt });
+    } catch (error) {
+      if (error && typeof error === "object" && "code" in error && error.code === "idempotency_key_in_use")
+        return await winner(await readBack());
+      await uncertain();
+      throw error;
+    }
 
-    return NextResponse.json({ url: session.url });
-  } catch (err) {
-    console.error("Stripe checkout error:", err);
-    return NextResponse.json({ error: "Failed to initialize checkout session" }, { status: 500 });
+    if (!matchesMode(session, live) || !session.id || session.amount_total !== amount || session.currency !== "usd" ||
+        session.mode !== "payment" || session.metadata?.site_id !== SITE ||
+        session.metadata.audit_id !== audit.id) {
+      await uncertain();
+      return unavailable();
+    }
+    if (await sessionConflict(db, auditId, session.id)) return review();
+    const outcome = await step("bind", attempt, session.id).catch(() => null);
+    if (outcome && outcome !== "bound") return stopped(outcome);
+    if (!outcome) {
+      let current;
+      try {
+        current = await readBack();
+      } catch {
+        await uncertain();
+        diagnostic("save_uncertain", session.id);
+        return unavailable();
+      }
+      if (current.is_paid) return NextResponse.json({ paid: true });
+      if (current.checkout_attempt !== audit.checkout_attempt || current.stripe_session_id !== session.id) {
+        await uncertain();
+        diagnostic(current.stripe_session_id ? "session_conflict" : "save_uncertain", session.id);
+        return unavailable();
+      }
+      return await winner(current);
+    }
+    // Create may have replayed an old response. Preserve the verified binding
+    // even on retrieval failure or settlement. Only a fresh read can release a URL.
+    const persisted = await readBack();
+    if (persisted.checkout_attempt !== audit.checkout_attempt || persisted.stripe_session_id !== session.id)
+      return unavailable();
+    return await winner(persisted);
+  } catch {
+    diagnostic("checkout_error");
+    return unavailable();
   }
 }

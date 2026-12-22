@@ -9,7 +9,12 @@ export function middleware(req: NextRequest) {
     url.port = "";
     return NextResponse.redirect(url, 308);
   }
-  return NextResponse.next();
+  const response = NextResponse.next();
+  if (req.nextUrl.pathname.startsWith("/quote-check/report/") || req.nextUrl.pathname === "/quote-check/return") {
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("Referrer-Policy", "no-referrer");
+  }
+  return response;
 }
 
 export const config = {
