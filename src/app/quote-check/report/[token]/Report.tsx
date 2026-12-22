@@ -7,6 +7,19 @@ export function Report({ audit, readOnly = false }: { audit: QuoteAuditRow; read
   const { extracted_quote, audit_result, scope_score, is_paid } = audit;
   const offer = !is_paid && !audit.checkout_failed_intent && !readOnly && canPurchase(audit.expires_at) && newCheckoutsEnabled()
     ? priceCents(audit.checkout_amount) : null;
+  // A typed report is built from the homeowner's answers. The site never saw the quote, so it
+  // must not present itself as an audit of the document.
+  const typed = extracted_quote.typed;
+  // Only a typed report's paid section is read before payment, and only to count what it holds.
+  let typedOffer = "";
+  if (typed) {
+    const missing = audit_result.paid_report.full_scope_gaps.length;
+    const questions = audit_result.paid_report.contractor_questions.length;
+    typedOffer = (missing
+      ? `Includes why ${missing === 1 ? "the 1 item" : `each of the ${missing} items`} not found matters, ${questions} questions to ask before signing, and a checklist for comparing bids.`
+      : `Nothing was missing from your answers, so this adds only ${questions} standard questions to ask and a checklist for comparing bids.`)
+      + " It is built from the answers you typed. We have not seen your quote.";
+  }
   const scoreColor = scope_score >= 75 ? "text-emerald-700 bg-emerald-50 border-emerald-200" : scope_score >= 50 ? "text-amber-800 bg-amber-50 border-amber-200" : "text-red-800 bg-red-50 border-red-200";
 
   return (
@@ -14,7 +27,7 @@ export function Report({ audit, readOnly = false }: { audit: QuoteAuditRow; read
       <header className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Forensic Scope &amp; Warranty Report</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500">{typed ? "Quote scope report from your answers" : "Forensic Scope & Warranty Report"}</span>
             <h1 className="mt-1 text-2xl font-extrabold text-slate-950">{audit_result.free_preview.headline_verdict}</h1>
           </div>
           <div className={`rounded-xl border px-4 py-3 text-center ${scoreColor}`}>
@@ -25,11 +38,11 @@ export function Report({ audit, readOnly = false }: { audit: QuoteAuditRow; read
         <div className="mt-5 grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 text-sm sm:grid-cols-3">
           <div>
             <span className="text-xs text-slate-500">Quoted Total</span>
-            <p className="font-bold text-slate-900">{extracted_quote.total_quoted_usd ? `$${extracted_quote.total_quoted_usd.toLocaleString()}` : "Not clearly stated"}</p>
+            <p className="font-bold text-slate-900">{extracted_quote.total_quoted_usd ? `$${extracted_quote.total_quoted_usd.toLocaleString()}` : typed ? "Not entered" : "Not clearly stated"}</p>
           </div>
           <div>
             <span className="text-xs text-slate-500">Job Classification</span>
-            <p className="font-bold capitalize text-slate-900">{extracted_quote.job_type}</p>
+            <p className="font-bold capitalize text-slate-900">{typed ? typed.job_label : extracted_quote.job_type}</p>
           </div>
           <div>
             <span className="text-xs text-slate-500">ZIP / Sq. Ft. Context</span>
@@ -52,7 +65,7 @@ export function Report({ audit, readOnly = false }: { audit: QuoteAuditRow; read
       {is_paid ? (
         <div className="space-y-6">
           <section className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm">
-            <span className="rounded bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">Unlocked Full Audit</span>
+            <span className="rounded bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">{typed ? "Unlocked full report" : "Unlocked Full Audit"}</span>
             <h2 className="mt-3 text-xl font-bold text-slate-900">All Flagged Scope &amp; Change-Order Risks</h2>
             <div className="mt-4 space-y-3">
               {audit_result.paid_report.full_scope_gaps.map((gap, idx) => (
@@ -86,16 +99,16 @@ export function Report({ audit, readOnly = false }: { audit: QuoteAuditRow; read
         <p>Checkout is closed for this report. Your summary remains available.</p>
       ) : offer !== null ? (
         <section className="rounded-2xl border-2 border-amber-300 bg-white p-6 shadow-md">
-          <h2 className="text-xl font-extrabold text-slate-950">Unlock Full Line-by-Line Scope Audit &amp; Contractor Interrogation Script</h2>
+          <h2 className="text-xl font-extrabold text-slate-950">{typed ? "Unlock the full report and contractor questions" : "Unlock Full Line-by-Line Scope Audit & Contractor Interrogation Script"}</h2>
           <p className="mt-2 text-sm text-slate-600">
-            One-time ${(offer / 100).toFixed(2)} unlock via Stripe. Keep your original private report link. Includes all {audit.score_deductions.length} flagged scope deductions, 6–8 pointed contractor verification questions, warranty registration traps, and an apples-to-apples second-bid checklist.
+            One-time ${(offer / 100).toFixed(2)} unlock via Stripe. Keep your original private report link. {typed ? typedOffer : `Includes all ${audit.score_deductions.length} flagged scope deductions, 6–8 pointed contractor verification questions, warranty registration traps, and an apples-to-apples second-bid checklist.`}
           </p>
-          <div className="my-5 select-none space-y-2 rounded-xl bg-slate-100 p-4 blur-sm">
+          {!typed && <div className="my-5 select-none space-y-2 rounded-xl bg-slate-100 p-4 blur-sm">
             <p className="font-bold">1. Will your company pull the municipal mechanical permit and schedule city inspection?</p>
             <p className="font-bold">2. Are you replacing the copper refrigerant line-set or flushing with Rx11?</p>
             <p className="font-bold">3. Please list exact AHRI matched indoor evaporator coil SKU and labor warranty years.</p>
-          </div>
-          <UnlockButton token={audit.access_token} expectedCents={offer} />
+          </div>}
+          <UnlockButton token={audit.access_token} expectedCents={offer} label={typed ? "Unlock the full report" : undefined} />
         </section>
       ) : null}
     </div>

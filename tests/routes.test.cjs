@@ -93,6 +93,16 @@ const typedRoute = once(() => load("app/api/quote-audit/route.ts", {
   get "@/lib/quote-input"() { return quoteInput(); }, get "@/lib/typed-audit"() { return typedAudit(); },
 }).POST);
 const middleware = once(() => load("middleware.ts", { "next/server": next }).middleware);
+const auditForm = once(() => load("components/QuoteAuditForm.tsx", {
+  react: require("react"), "react/jsx-runtime": require("react/jsx-runtime"),
+  "next/navigation": { useRouter: () => ({ push() {} }) }, get "@/lib/checklist"() { return checklist(); },
+}).QuoteAuditForm);
+const reportScreen = once(() => load("app/quote-check/report/[token]/Report.tsx", {
+  "react/jsx-runtime": require("react/jsx-runtime"),
+  "@/lib/checkout": { canPurchase: () => true, newCheckoutsEnabled: () => true, priceCents: () => 1500 },
+  "./PaymentStatus": { PaymentStatus: () => null },
+  "./UnlockButton": { UnlockButton: ({ label }) => createElement("button", null, label ?? "default unlock label") },
+}).Report);
 
 // Pages run against the real data library reading the bundled catalog (no Supabase settings).
 // Router links carry a marker so a test can tell them from plain anchors.
@@ -104,6 +114,7 @@ const page = (file, catalog = seed) => load(file, {
   "@/lib/supabase": load("lib/supabase.ts", { "@supabase/supabase-js": require("@supabase/supabase-js"), "./seed-fallback.json": catalog }),
   "@/components/PayPerCallBanner": { PayPerCallBanner: () => null },
   "@/components/QuoteChecklist": { QuoteChecklist: () => null },
+  "@/components/QuoteAuditForm": { QuoteAuditForm: () => createElement("form", { "data-typed-form": "" }) },
   "./globals.css": {},
   get "@/lib/format"() { return format(); },
 });
@@ -657,4 +668,106 @@ test("a failed save of a typed report never echoes the database", async () => {
   assert.equal(res.status, 500);
   assert.doesNotMatch(JSON.stringify(await res.json()) + JSON.stringify(logs), /secret_table|relation/);
   assert.equal(logs.length, 1);
+});
+
+test("the report form starts empty: nothing chosen, typed or ticked for the visitor", () => {
+  const html = renderToStaticMarkup(createElement(auditForm()));
+  assert.equal(html.match(/type="checkbox"/g).length, 9);
+  let from = 0;
+  for (const label of Object.values(checklist().CHECKLIST_ITEMS)) {
+    const at = html.indexOf(label, from);
+    assert.ok(at >= from, "missing or out of order: " + label);
+    from = at + label.length;
+  }
+  assert.doesNotMatch(html, /<input[^>]*\schecked/);
+  assert.doesNotMatch(html, /<input[^>]*\svalue="[^"]+"/);
+  const options = [...html.matchAll(/<option[^>]*>[^<]*/g)].map(match => match[0]);
+  assert.equal(options.length, 5);
+  assert.match(options[0], /value=""[^>]*>Choose one$/);
+  assert.deepEqual(options.slice(1).map(option => /value="([a-z-]+)"/.exec(option)[1]),
+    ["ac-replacement", "furnace-replacement", "heat-pump-install", "ac-and-furnace"]);
+  for (const option of options.slice(1)) assert.doesNotMatch(option, /selected/);
+  assert.doesNotMatch(html, /type="file"/);
+  assert.match(html, /Your answers are sent to this site/);
+});
+
+test("the form ships none of the paid report wording to the browser", () => {
+  // The closed import map above already fails the form if it imports anything but the shared labels.
+  const source = readFileSync("src/components/QuoteAuditForm.tsx", "utf8");
+  assert.match(source, /^"use client";/);
+  assert.doesNotMatch(source, /typed-audit|scorer/);
+});
+
+test("the report form page does not exist until typed reports are switched on, and is never prerendered", () => {
+  const { default: Page, dynamic } = page("app/quote-check/audit/page.tsx");
+  assert.equal(dynamic, "force-dynamic");
+  for (const flag of [undefined, "TRUE", "1"]) {
+    if (flag === undefined) delete env.ENABLE_TYPED_REPORTS; else env.ENABLE_TYPED_REPORTS = flag;
+    assert.throws(() => Page(), /not found/, String(flag));
+  }
+  env.ENABLE_TYPED_REPORTS = "true";
+  const html = renderToStaticMarkup(Page());
+  assert.equal(html.match(/<h1\b/g).length, 1);
+  assert.match(html, /data-typed-form/);
+  // Payments can be off while the form is on, so the page promises no price and no unlock.
+  assert.doesNotMatch(html, /\$\d|unlock|upload/i);
+});
+
+test("the sitemap lists neither the report form nor any private report page", async () => {
+  const urls = (await page("app/sitemap.ts").default()).map(entry => entry.url);
+  assert.ok(urls.length >= 80);
+  for (const url of urls) assert.doesNotMatch(url, /\/quote-check\/.|\/api\//, url);
+});
+
+const shown = text => renderToStaticMarkup(createElement("i", null, text)).slice(3, -4);
+const reportHtml = audit => renderToStaticMarkup(createElement(reportScreen(), { audit: {
+  id: "synthetic", access_token: "a".repeat(48), zip_code: "85016", home_sqft: null, is_paid: false, expires_at: null,
+  stripe_session_id: null, created_at: "", ...audit,
+} }));
+function typedRow(quote, range) {
+  const built = report(quote, range);
+  return { extracted_quote: built.extracted, audit_result: built.synthesis, scope_score: built.score, score_deductions: built.deductions };
+}
+const paidLines = ({ audit_result: { paid_report } }) => [
+  ...paid_report.contractor_questions, ...paid_report.full_scope_gaps.map(gap => gap.why_it_matters),
+  ...paid_report.warranty_and_fine_print_notes, ...paid_report.apples_to_apples_checklist,
+];
+
+test("an unpaid typed report says it was built from typed answers, not from the quote document", () => {
+  const row = typedRow({ flags: without("permit_and_inspection_included", "labor_warranty_stated") }, PHOENIX);
+  const html = reportHtml(row);
+  assert.doesNotMatch(html, /Forensic|Line-by-Line|Interrogation|blur-sm|Not clearly stated/);
+  assert.match(html, /Quote scope report from your answers/);
+  assert.match(html, /Central AC replacement/);
+  assert.match(html, /One-time \$15\.00 unlock via Stripe/);
+  assert.match(html, /why each of the 2 items not found matters, 8 questions to ask before signing/);
+  assert.match(html, /We have not seen your quote/);
+  assert.match(html, /<button>Unlock the full report<\/button>/);
+  for (const line of paidLines(row)) assert.ok(!html.includes(shown(line)), "paid wording on an unpaid page: " + line);
+});
+
+test("a typed report counts one missing item as one item, and says so when nothing is missing", () => {
+  assert.match(reportHtml(typedRow({ flags: without("electrical_work_specified") })), /why the 1 item not found matters, 7 questions to ask/);
+  const none = reportHtml(typedRow({ totalUsd: null }, PHOENIX));
+  assert.match(none, /Nothing was missing from your answers, so this adds only 6 standard questions/);
+  assert.match(none, /Not entered/);
+});
+
+test("a paid typed report shows every reason, question and checklist line it sold", () => {
+  const row = typedRow({ flags: without("permit_and_inspection_included", "labor_warranty_stated") }, PHOENIX);
+  const html = reportHtml({ ...row, is_paid: true });
+  for (const line of paidLines(row)) assert.ok(html.includes(shown(line)), line);
+  assert.match(html, /high risk/);
+  assert.match(html, /Unlocked full report/);
+  assert.doesNotMatch(html, /Unlocked Full Audit|Unlock the full report and/);
+});
+
+test("an uploaded-quote report keeps its existing wording", () => {
+  const html = reportHtml({ extracted_quote: extracted, audit_result: synthesis, scope_score: 86, score_deductions: [] });
+  assert.match(html, /Forensic Scope &amp; Warranty Report/);
+  assert.match(html, /Unlock Full Line-by-Line Scope Audit &amp; Contractor Interrogation Script/);
+  assert.match(html, /One-time \$15\.00 unlock via Stripe\. Keep your original private report link\. Includes all 0 flagged scope deductions, 6–8 pointed contractor verification questions, warranty registration traps, and an apples-to-apples second-bid checklist\./);
+  assert.match(html, /<button>default unlock label<\/button>/);
+  assert.match(html, /blur-sm/);
+  assert.match(html, />replacement</);
 });
