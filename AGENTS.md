@@ -30,7 +30,7 @@
 | Layer | Approved Service | Permanent Free Allowance | Mandatory AI Guardrail |
 | :--- | :--- | :--- | :--- |
 | **Domain & DNS** | **Cloudflare Registrar & DNS** | User-owned `hvaccodecheck.com` + Free DNS, Universal SSL & DDoS | Keep DNS on Free plan ($0/mo). Never enable paid Cloudflare Pro/Argo/Load Balancing. |
-| **Hosting (Path A — Default Recommended)** | **Cloudflare Workers Free (`@opennextjs/cloudflare`)** | **$0/mo**, no card required for Workers, unlimited static asset requests, **100,000 dynamic requests/day** (hard cap — fails instead of billing overages) | Do NOT use R2 or Durable Objects. `open-next.config.ts` uses the read-only `staticAssetsIncrementalCache`. Deploy only with `CONFIRMED_WORKERS_FREE=1 npm run deploy:cf` after verifying the account's Workers plan in the dashboard. |
+| **Hosting (Path A — Default Recommended)** | **Cloudflare Workers Free (`@opennextjs/cloudflare`)** | **$0/mo**, no card required for Workers, unlimited static asset requests, **100,000 dynamic requests/day** (hard cap — fails instead of billing overages) | Do NOT use R2 or Durable Objects. `open-next.config.ts` uses the read-only `staticAssetsIncrementalCache`, so catalog pages are prerendered at build time: redeploy after changing catalog rows. Deploy only with `CONFIRMED_WORKERS_FREE=1 npm run deploy:cf` after verifying the account's Workers plan in the dashboard. |
 | **Hosting (Path B — Container Alternative)** | **Fly.io Free Plan** | **$5/mo permanent org usage credit** (requires card-verified personal org; unverified orgs only get a 7-day $1 trial — abort if unverified!) | `$5/mo` credit is shared across ALL apps in the user's Fly org and has **no hard spend cap**. Keep `min_machines_running = 0`, `auto_stop_machines = "stop"`, 1 `shared-cpu-1x` 512MB Machine, `--shared` IPv4 only, 0 Volumes, 0 Fly Postgres. The Fly GitHub workflow is disabled. |
 | **Database & Storage** | **Supabase Free Plan** | **$0/mo** (no trial), 500 MB Postgres, 1 GB Storage, 5 GB egress + 5 GB cached egress, max 2 active free projects | Verify active free project count <= 2. Use the existing free project. The keepalive/backup workflow runs only when the repository variable `ENABLE_HVAC_BACKUP` is `true`; it stores public tables only, for 30 days. |
 | **Multimodal AI** | **Google AI Studio (`gemini-2.5-flash`)** | **$0/mo Free Usage Tier** | **Inactive in this release** (`ENABLE_QUOTE_UPLOADS` off). Never send personal estimates to unpaid Gemini. Enabling uploads needs a separate privacy and provider review. If ever enabled, create the key ONLY at `https://aistudio.google.com/apikey` on a project with **NO Google Cloud Billing account linked**. |
@@ -61,7 +61,7 @@ Check whether `.env.local` already exists (do not print its contents). If a requ
 1. **`NEXT_PUBLIC_SITE_URL`** — exactly `https://hvaccodecheck.com` (the deploy script refuses anything else).
 2. **`NEXT_PUBLIC_SUPABASE_URL`** — Supabase Dashboard -> Project Settings -> API (Free project).
 3. **`NEXT_PUBLIC_SUPABASE_ANON_KEY`** — Supabase Dashboard -> Project Settings -> API (`anon` `public` key).
-4. **`CRON_SECRET`** — generate locally; do not ask the owner:
+4. **`CRON_SECRET`** — generate locally; do not ask the owner (the deploy script refuses a placeholder or anything shorter than 32 characters):
    ```bash
    CRON_SECRET="$(openssl rand -hex 32)"
    ```
@@ -72,8 +72,10 @@ Check whether `.env.local` already exists (do not print its contents). If a requ
 
 `scripts/deploy_cloudflare_free.sh` sends **only** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `CRON_SECRET` to Cloudflare. Do not add other secrets to it without the owner's approval.
 
+OpenNext copies every `.env.local` value into the Worker bundle at build time. The deploy script therefore runs `node scripts/release_env.mjs seal` after `npm run build:cf`. It keeps only the public settings in the bundle (`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_FALLBACK_PHONE`, `NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY`) and stops the deploy if a private value is found anywhere in it. **Never run `wrangler deploy` by hand on a build the script has not sealed.** The allow-lists live in `scripts/release_env.mjs`; changing them needs the owner's approval.
+
 ### Not used by the current release (leave unset in production)
-`SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `CALL_POSTBACK_SECRET`, `NEXT_PUBLIC_MC_SITE_ID`, `NEXT_PUBLIC_MC_CAMPAIGN_ID`, `ENABLE_QUOTE_UPLOADS`, and every `STRIPE_*` / `ENABLE_STRIPE_PAYMENTS` setting. The features that use them are off and fail closed without them.
+`SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `CALL_POSTBACK_SECRET`, `NEXT_PUBLIC_MC_SITE_ID`, `NEXT_PUBLIC_MC_CAMPAIGN_ID`, `ENABLE_QUOTE_UPLOADS`, and every `STRIPE_*` / `ENABLE_STRIPE_PAYMENTS` setting. The features that use them are off and fail closed without them. The deploy script refuses to build while `NEXT_PUBLIC_MC_SITE_ID` or `NEXT_PUBLIC_MC_CAMPAIGN_ID` is set, because `next build` would inline them into browser code and switch call tracking on.
 
 ### Needed only when Stripe is enabled later (Phase 5, owner approval required)
 | Setting | Purpose |
@@ -97,7 +99,7 @@ Execute each phase in order. **Do not skip verification gates.** Phases 1, 3, 4 
 
 ### Phase 0: Workspace & Toolchain Pre-Flight
 ```bash
-node -v   # Node 22 LTS or a newer compatible release
+node -v   # Node 22.13 or a newer compatible release
 npm -v
 git --version
 gh auth status
@@ -131,10 +133,10 @@ curl -sS "${NEXT_PUBLIC_SUPABASE_URL}/rest/v1/city_cost_benchmarks?select=id" \
 2. Run every gate; all must exit `0`:
 ```bash
 npx tsc --noEmit
+npm test   # offline, synthetic fixtures only
 npm run build
 npm run build:cf
 npx wrangler deploy --dry-run --minify
-node --test tests/checkout.test.cjs   # if present
 ```
 3. Local smoke test (two terminals):
 ```bash
@@ -166,25 +168,30 @@ CONFIRMED_WORKERS_FREE=1 npm run deploy:cf
 ```
 **What `scripts/deploy_cloudflare_free.sh` does:**
 1. Refuses to run unless `CONFIRMED_WORKERS_FREE=1`.
-2. Reads `.env.local`, requires `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `CRON_SECRET` and `NEXT_PUBLIC_SITE_URL=https://hvaccodecheck.com`, and writes only those three secrets to a private temp file that is deleted on exit.
-3. Runs `tsc --noEmit`, `npm run build` and `npm run build:cf`.
-4. Runs `wrangler deploy --dry-run`, then `wrangler deploy` with the `hvaccodecheck` profile and only those three secrets.
-5. Binds `hvaccodecheck.com` and `www.hvaccodecheck.com` as Custom Domains from `wrangler.jsonc` (Universal SSL).
-6. Runs `scripts/verify_deployment.sh https://hvaccodecheck.com`.
+2. Refuses an uncommitted tree, or a copy that is not a git checkout. `ALLOW_UNCOMMITTED_DEPLOY=1` overrides this only for changes the owner has approved exactly (Section 0, rule 2).
+3. Reads `.env.local`, requires `NEXT_PUBLIC_SUPABASE_URL` (https), `NEXT_PUBLIC_SUPABASE_ANON_KEY`, a generated `CRON_SECRET` of at least 32 characters and `NEXT_PUBLIC_SITE_URL=https://hvaccodecheck.com`, refuses call-tracking IDs, and writes only those three secrets to a private temp file that is deleted on exit.
+4. Runs `tsc --noEmit`, `npm test`, `npm run build` and `npm run build:cf`.
+5. Copies the prerendered pages into the Worker's assets with `opennextjs-cloudflare populateCache remote`. `wrangler deploy` alone would ship the read-only cache empty, and every page would be rendered again on each request.
+6. Seals the bundle with `scripts/release_env.mjs seal` (Section 3): private settings are removed from it and the deploy stops if one is still found.
+7. Runs `wrangler deploy --dry-run`, then `wrangler deploy` with the `hvaccodecheck` profile and only those three secrets.
+8. Binds `hvaccodecheck.com` and `www.hvaccodecheck.com` as Custom Domains from `wrangler.jsonc` (Universal SSL).
+9. Runs `scripts/verify_deployment.sh https://hvaccodecheck.com`.
 
 Pushing to GitHub does not deploy.
 
 ### Phase 4B: Deploy via Path B — Fly.io Free Plan (Only If Explicitly Selected)
 ```bash
-chmod +x scripts/deploy_fly_free.sh
-./scripts/deploy_fly_free.sh hvaccodecheck hvaccodecheck
+CONFIRMED_FLY_FREE=1 ./scripts/deploy_fly_free.sh hvaccodecheck hvaccodecheck
 ```
 **Guardrails enforced by `scripts/deploy_fly_free.sh`:**
-1. Lists existing apps in the personal Fly org (`fly apps list`) and warns if other active apps share the `$5/mo` allowance.
-2. Allocates ONLY `--shared` IPv4 (`$0`) and Anycast IPv6 (`$0`) — **never** dedicated IPv4 (`$2/mo`).
-3. Confirms `fly.toml` enforces `min_machines_running = 0`, `auto_stop_machines = "stop"`, `memory = "512mb"`, and zero `[mounts]` volumes.
-4. Builds remotely (`DOCKER_BUILD=1` enabling `output: "standalone"`) and issues free Let's Encrypt certs for both hostnames.
-5. Prints the Cloudflare DNS records to add, with the proxy set to **DNS Only (Grey Cloud)** until `fly certs check hvaccodecheck.com` reports `Issued`.
+1. Refuses to run unless `CONFIRMED_FLY_FREE=1`. Set it only after confirming the Section 2 conditions: a card-verified org, no trial, and unused monthly credit. Also refuses an uncommitted tree.
+2. Confirms `fly.toml` enforces `min_machines_running = 0`, `auto_stop_machines = "stop"`, `memory = "512mb"`, and zero `[mounts]` volumes, before it creates anything on Fly.
+3. Lists existing apps in the personal Fly org (`fly apps list`), because every app shares the `$5/mo` allowance.
+4. Allocates ONLY `--shared` IPv4 (`$0`) and Anycast IPv6 (`$0`) — **never** dedicated IPv4 (`$2/mo`).
+5. Imports only the three current-release runtime settings as Fly secrets, never the whole `.env.local`. Passes the two public Supabase settings as build args so the image prerenders the catalog from the database.
+6. Targets the app with `-a` and does not rewrite `fly.toml`.
+7. Builds remotely (`DOCKER_BUILD=1` enabling `output: "standalone"`) and issues free Let's Encrypt certs for both hostnames.
+8. Prints the Cloudflare DNS records to add, with the proxy set to **DNS Only (Grey Cloud)** until `fly certs check hvaccodecheck.com` reports `Issued`.
 
 ### Phase 5: Monetization & Search Console
 1. **Google Search Console ($0/mo):** add the domain property `hvaccodecheck.com` (verified through Cloudflare DNS) and submit `https://hvaccodecheck.com/sitemap.xml`.
@@ -200,7 +207,7 @@ chmod +x scripts/deploy_fly_free.sh
    4. Enroll the webhook and API pins (`tests/checkout.md`), then extend the release script, with owner review, to pass the Section 3 Stripe settings.
    5. Deploy with `ENABLE_STRIPE_PAYMENTS` still off. Confirm the webhook accepts a signed test delivery in test mode.
    6. Switch `ENABLE_STRIPE_PAYMENTS=true` only after reconciliation is complete and the owner approves.
-3. **Marketcall — OFF in this release.** When approved: join a US Residential HVAC inbound call offer, add `hvaccodecheck.com` under *Call Tracking -> Sites* (DOM selector `a.hvac-dni-phone`), set the server postback to `https://hvaccodecheck.com/api/webhooks/call-postback?token=<CALL_POSTBACK_SECRET>&subid={subid}&payout={payout}&status={status}`, then set `NEXT_PUBLIC_MC_SITE_ID` and `NEXT_PUBLIC_MC_CAMPAIGN_ID` and redeploy.
+3. **Marketcall — OFF in this release.** When approved: join a US Residential HVAC inbound call offer, add `hvaccodecheck.com` under *Call Tracking -> Sites* (DOM selector `a.hvac-dni-phone`), set the server postback to `https://hvaccodecheck.com/api/webhooks/call-postback?token=<CALL_POSTBACK_SECRET>&subid={subid}&payout={payout}&status={status}`, then, with owner review, extend `scripts/release_env.mjs` to allow the two `NEXT_PUBLIC_MC_*` IDs and to send `CALL_POSTBACK_SECRET` and `SUPABASE_SERVICE_ROLE_KEY` as runtime secrets, set the IDs and redeploy. The postback answers `401` without its secret, `503` without the service-role key and `400` for a payout that is not a dollar amount.
 
 ### Phase 6: Post-Deploy Verification Suite
 ```bash
@@ -227,3 +234,7 @@ Do **not** report completion until all 10 checks print `[PASS]`:
 - **Gemini Free Tier `429 RESOURCE_EXHAUSTED`:** only relevant if uploads are enabled later. `/api/audit` returns a clean retry message. Do NOT attach a billing card unless the owner explicitly moves to a paid tier.
 - **Cloudflare Workers `1102` CPU limit (10 ms CPU on Workers Free):** network wait time does not count; only active JS parsing/crypto does. Avoid heavy synchronous PDF-rendering or image-resizing libraries in Worker routes.
 - **Deploy script stops with "Verify the target account uses Workers Free":** check the plan in the dashboard first, then rerun with `CONFIRMED_WORKERS_FREE=1`.
+- **Deploy script stops with "Uncommitted changes":** commit first (Section 0, rule 2). Use `ALLOW_UNCOMMITTED_DEPLOY=1` only for changes the owner has approved exactly.
+- **Deploy script stops with "Release check failed":** the message names a setting or a file, never a value. Fix `.env.local` (missing value, wrong site URL, placeholder or short `CRON_SECRET`, a call-tracking ID that must stay empty). If it says "Private settings found in the bundle", do not deploy: a private value was compiled into the build output. Tell the owner.
+- **A catalog change in Supabase does not show on the site:** catalog pages are prerendered at build time. Redeploy (Phase 4A) to refresh them.
+- **Checking that pages come from the prerender cache:** a prerendered page answers with the header `x-opennext-cache: HIT` on Cloudflare. If a catalog page lacks it, the cache was not uploaded: deploy with the script, never with `wrangler deploy` alone. Local `wrangler dev` always presents requests as `hvaccodecheck.com`, so test the `www` redirect with `npm run start` as in Phase 2.
