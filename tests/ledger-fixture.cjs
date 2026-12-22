@@ -7,6 +7,8 @@ function ledgerFixture(db) {
     CREATE TABLE facts(attempt TEXT,kind TEXT,PRIMARY KEY(attempt,kind));
     CREATE TABLE payments(session TEXT PRIMARY KEY,attempt TEXT UNIQUE,intent TEXT UNIQUE,audit TEXT);
     CREATE TABLE entitlements(audit TEXT PRIMARY KEY,session TEXT UNIQUE);
+    CREATE TABLE evidence(audit TEXT,session TEXT,attempt TEXT,intent TEXT,amount INTEGER,live INTEGER,previous_resolution TEXT,PRIMARY KEY(audit,session,attempt,intent,amount,live));
+    CREATE TABLE resolutions(evidence_id INTEGER PRIMARY KEY);
     CREATE TABLE exceptions(session TEXT PRIMARY KEY,reason TEXT);
     INSERT INTO entitlements SELECT id,NULL FROM quote_audits WHERE is_paid;
   `);
@@ -14,6 +16,8 @@ function ledgerFixture(db) {
   const run=(sql,...args)=>db.prepare(sql).run(...args);
   const fact=(attempt,kind)=>run("INSERT OR IGNORE INTO facts VALUES(?,?)",attempt,kind);
   const binding=attempt=>get("SELECT session FROM bindings WHERE attempt=?",attempt)?.session??null;
+  const renewalPending=audit=>get(`SELECT 1 FROM evidence e WHERE audit=? AND previous_resolution IS NOT NULL
+    AND NOT EXISTS(SELECT 1 FROM resolutions WHERE evidence_id=e.rowid)`,audit);
   function adopt(r,account,live,origin="verified_import") {
     run("INSERT INTO attempts VALUES(?,?,?,?,?,?,?)",r.checkout_attempt,r.id,account,+live,r.checkout_amount,Date.parse(r.checkout_reserved_at),origin);
     if(r.stripe_session_id) run("INSERT INTO bindings VALUES(?,?)",r.stripe_session_id,r.checkout_attempt);
@@ -36,7 +40,7 @@ function ledgerFixture(db) {
     if(r.is_paid || get("SELECT 1 FROM entitlements WHERE audit=?",r.id))return "paid";
     if(!(Date.parse(r.expires_at)>Date.now()))return "expired";
     if(fault==="review_read")throw Error();
-    if(r.checkout_failed_intent || get("SELECT 1 FROM reviews WHERE audit_id=? AND resolved_at IS NULL",r.id) ||
+    if(r.checkout_failed_intent || renewalPending(r.id) || get("SELECT 1 FROM reviews WHERE audit_id=? AND resolved_at IS NULL",r.id) ||
         get("SELECT 1 FROM facts JOIN attempts USING(attempt) WHERE audit=? AND kind IN ('pending','failed')",r.id))return "review";
     if(op==="reserve" || op==="rotate"){
       if(r.checkout_attempt!==p.p_previous || r.stripe_session_id!==s)return "changed";
@@ -66,7 +70,11 @@ function ledgerFixture(db) {
       run("INSERT OR IGNORE INTO reviews(audit_id,observed_session_id,bound_attempt,bound_session_id,observed_amount,bound_amount,live_mode) VALUES(?,?,?,?,?,?,?)",
         r.id,s,r.checkout_attempt,r.stripe_session_id,amount,current.amount,+live);
       const claim=get("SELECT * FROM reviews WHERE audit_id=? AND observed_session_id=? AND bound_attempt=?",r.id,s,r.checkout_attempt);
-      if(claim.resolved_at && claim.observed_amount===amount && claim.bound_amount===current.amount &&
+      run("INSERT OR IGNORE INTO evidence VALUES(?,?,?,?,?,?,?)",r.id,s,r.checkout_attempt,intent,amount,+live,claim.resolved_at);
+      const decided=get(`SELECT 1 FROM evidence e JOIN resolutions d ON e.rowid=d.evidence_id
+        WHERE audit=? AND session=? AND attempt=? AND intent=? AND amount=? AND live=?`,
+        r.id,s,r.checkout_attempt,intent,amount,+live);
+      if(claim.resolved_at && !renewalPending(r.id) && (claim.observed_amount===amount || decided) && claim.bound_amount===current.amount &&
         !!claim.live_mode===live && (claim.bound_session_id===null || claim.bound_session_id===r.stripe_session_id))return "resolved";
       return r.is_paid?"possible_double_payment":"payment_review";
     }

@@ -28,13 +28,17 @@ export function webhookConfig() {
 }
 
 export function salesConfig() {
-  if (process.env.ENABLE_STRIPE_PAYMENTS !== "true") return null;
-  const webhook = webhookConfig();
+  if (process.env.ENABLE_STRIPE_PAYMENTS !== "true" || !webhookConfig()) return null;
+  return reconciliationConfig();
+}
+
+// Reading an existing purchase requires the enrolled API identity, never a sales switch.
+export function reconciliationConfig() {
   const key = process.env.STRIPE_SECRET_KEY;
-  if (!webhook || !key || !matchesPin("api", key, process.env.STRIPE_API_PIN)) return null;
-  // Reject unsupported credential formats before sending a create request.
-  if (!(webhook.live ? /^(sk|rk)_live_\S+$/ : /^(sk|rk)_test_\S+$/).test(key)) return null;
-  return { key, account: webhook.account, live: webhook.live };
+  if (!key || !matchesPin("api", key, process.env.STRIPE_API_PIN)) return null;
+  const live = process.env.STRIPE_EXPECTED_MODE === "live";
+  if (!(live ? /^(sk|rk)_live_\S+$/ : /^(sk|rk)_test_\S+$/).test(key)) return null;
+  return { key, account: process.env.STRIPE_EXPECTED_ACCOUNT_ID!, live };
 }
 
 export function newCheckoutsEnabled() {

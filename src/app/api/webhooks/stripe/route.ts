@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
 
   const expanded = typeof session.payment_intent === "object" ? session.payment_intent : null;
   if (expanded && (expanded.currency !== session.currency || expanded.amount !== session.amount_total ||
-      (session.payment_status === "paid" && expanded.status !== "succeeded") ||
+      (session.payment_status === "paid" && (expanded.status !== "succeeded" || expanded.amount_received !== session.amount_total)) ||
       (session.payment_status === "unpaid" && expanded.status === "succeeded"))) {
     diagnostic("terminal_conflict", session.id);
     return retry();

@@ -25,7 +25,7 @@ export default async function CheckoutReturn({ searchParams }: { searchParams: P
   if (!data || !validReturn(value, data.access_token)) return fallback;
   return (
     <>
-      {!data.is_paid && <p>If you completed payment, refresh shortly to see your report. Use your original private link to check again.</p>}
+      {!data.is_paid && <p>If you paid, check your payment status below. You can also reopen your original private link.</p>}
       <Report readOnly audit={data as unknown as QuoteAuditRow} />
     </>
   );

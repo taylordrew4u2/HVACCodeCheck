@@ -10,7 +10,7 @@ SELECT CASE WHEN EXISTS (
   SELECT FROM pg_attribute WHERE attrelid=to_regclass('supabase_migrations.schema_migrations')
     AND attname='version' AND NOT attisdropped
 ) THEN 'SELECT version FROM supabase_migrations.schema_migrations WHERE version::text IN
-  (''20261222'',''20261223'',''20261224'',''20261225'',''20261226'',''20261227'',''20261228'') ORDER BY version'
+  (''20261222'',''20261223'',''20261224'',''20261225'',''20261226'',''20261227'',''20261228'',''20261229'') ORDER BY version'
 ELSE 'SELECT ''History unavailable. Check the authorized deployment record.'' AS status' END
 \gexec
 SELECT attname,format_type(atttypid,atttypmod) AS type,attnotnull

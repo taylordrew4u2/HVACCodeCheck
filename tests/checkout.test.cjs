@@ -45,6 +45,13 @@ const client = {
   from: query,
   rpc(name, params) {
     if(name==="lookup_private_audit")return query("quote_audits").eq("access_token", params.report_token);
+    if(name==="hvac_payment_candidates"){
+      const data=db.prepare(`SELECT b.session AS session_id,a.amount,'usd' AS currency FROM bindings b
+        JOIN attempts a USING(attempt) WHERE a.audit=? AND a.account=? AND a.live=?
+        AND NOT EXISTS(SELECT 1 FROM payments p WHERE p.session=b.session)
+        ORDER BY b.rowid DESC LIMIT 5`).all(params.p_audit,params.p_account,+params.p_live);
+      return {data};
+    }
     assert.ok(["hvac_checkout_step","hvac_payment_event"].includes(name));
     const stage=({reserve:"reserve",rotate:"reserve",bind:"save",release:"release",paid:"pay",failed:"save"})[params.p_action??params.p_kind];
     if(failure==="unique_race" && stage==="save")return {error:{code:"23505"}};
@@ -88,6 +95,7 @@ class MockStripe {
 // Run the actual handlers with a closed module map and a synthetic environment.
 const imports = {
   "next/navigation": { notFound: () => { throw new Error("NOT_FOUND"); } },
+  "./PaymentStatus": {PaymentStatus: () => "synthetic status button"},
   "./UnlockButton": { UnlockButton: () => "synthetic buy button" },
   crypto: require("node:crypto"), "@/lib/gemini": {}, "@/lib/scorer": {},
   "node:crypto": require("node:crypto"), "next/server": { NextResponse },
@@ -109,6 +117,7 @@ function load(path) {
 }
 const utils = imports["@/lib/checkout"] = load("lib/checkout.ts");
 const checkout = load("app/api/checkout/route.ts").POST;
+const reconcile = load("app/quote-check/return/status/route.ts").POST;
 const webhook = load("app/api/webhooks/stripe/route.ts").POST;
 imports["./Report"] = load("app/quote-check/report/[token]/Report.tsx");
 const report = load("app/quote-check/report/[token]/page.tsx").default;
@@ -162,8 +171,9 @@ test("static schema parity only and legacy paid re-entry", async () => {
   const unique = readFileSync("supabase/migrations/20261226_checkout_session_uniqueness.sql","utf8");
   const history=readFileSync("supabase/migrations/20261227_checkout_ledger.sql","utf8");
   const upgrade=readFileSync("supabase/migrations/20261228_review_shape_upgrade.sql","utf8");
-  assert.ok(schema.endsWith(migration + timing + asyncFailure + review + unique + history + upgrade));
-  for (const text of [migration,timing,asyncFailure,review,unique,history,upgrade]) assert.match(text,/^BEGIN;[\s\S]*COMMIT;\s*$/);
+  const recovery = readFileSync("supabase/migrations/20261229_checkout_reconciliation.sql","utf8");
+  assert.ok(schema.endsWith(migration + timing + asyncFailure + review + unique + history + upgrade + recovery));
+  for (const text of [migration,timing,asyncFailure,review,unique,history,upgrade,recovery]) assert.match(text,/^BEGIN;[\s\S]*COMMIT;\s*$/);
   assert.deepEqual(await (await start("b".repeat(48))).json(),{paid:true});
   assert.equal(calls.length,0);
 });
@@ -1412,4 +1422,201 @@ test("fresh retrieval with an attached intent holds even the first URL and retai
   delete env.ENABLE_STRIPE_PAYMENTS;
   assert.equal((await send({...paid(),payment_intent:"pi_pending"},successType)).status,200);
   assert.equal(writes,1);
+});
+
+// The status action is distinct from checkout. Use the cookie path the real
+// browser will send, or the original capability in the private POST body.
+const statusRequest = (body={token},origin="https://hvaccodecheck.com") => reconcile({
+  headers:new Headers({origin,"content-type":"application/json"}),
+  cookies:{get:name=>cookie?.name===name?cookie:undefined},json:async()=>body,
+});
+function confirmSession(sid=row().stripe_session_id,patch={}) {
+  const session=sessions.get(sid);
+  const intent={id:"pi_"+sid.replace(/[^a-z0-9]/gi,""),object:"payment_intent",livemode:false,
+    status:"succeeded",currency:"usd",amount:1500,amount_received:1500,...patch};
+  Object.assign(session,{status:"complete",payment_status:"paid",payment_intent:intent});
+  return {...session,payment_intent:intent.id};
+}
+
+test("return cookie authorizes status with sales off, expired purchase and no webhook config",async()=>{
+  const res=await start();
+  cookie=res.cookies.get(utils.RETURN_COOKIE+id);
+  assert.equal(cookie.path,"/quote-check/return");
+  const session=confirmSession();
+  db.exec("UPDATE quote_audits SET expires_at=NULL");
+  env.ENABLE_STRIPE_PAYMENTS="false";
+  const original=env.STRIPE_WEBHOOK_SECRET;
+  delete env.STRIPE_WEBHOOK_SECRET;
+  const response=await statusRequest({ref:id});
+  assert.equal(response.status,200);
+  assert.equal(response.headers.get("set-cookie"),null);
+  assert.deepEqual(await response.json(),{paid:true});
+  assert.equal(writes,1);
+  assert.equal(calls.length,1);
+  env.STRIPE_WEBHOOK_SECRET=original;
+  assert.equal((await send(session)).status,200);
+  assert.equal(writes,1);
+});
+
+test("status refuses forged or expired cookies, client sessions, mixed authorization and foreign origin",async()=>{
+  const res=await start();
+  confirmSession();
+  for(const data of [{ref:id},{token:"c".repeat(48)},{token,ref:id},{token,session:row().stripe_session_id},{}])
+    assert.equal((await statusRequest(data)).status,403);
+  cookie=res.cookies.get(utils.RETURN_COOKIE+id);
+  assert.equal((await statusRequest({ref:other})).status,403);
+  assert.equal((await statusRequest({ref:id},"https://untrusted.invalid")).status,403);
+  cookie.value=utils.signReturn(id,"forged",Date.now()+10000);
+  assert.equal((await statusRequest({ref:id})).status,403);
+  cookie.value=utils.signReturn(id,token,Date.now()-1);
+  assert.equal((await statusRequest({ref:id})).status,403);
+  assert.equal(writes,0);
+});
+
+test("failed and pending checkout can recover on the original link with no second purchase",async()=>{
+  const {session,event,intent}=await delayedSession();
+  assert.equal((await statusRequest()).status,409);
+  assert.ok(records("facts").some(f=>f.kind==="pending"));
+  await send(event,failedType);
+  delete env.ENABLE_STRIPE_PAYMENTS;
+  assert.equal((await statusRequest()).status,409);
+  Object.assign(intent,{status:"succeeded",amount_received:1500});
+  session.payment_status="paid";
+  assert.equal((await statusRequest()).status,200);
+  assert.equal(writes,1);
+  assert.equal(calls.length,1);
+});
+
+test("status checks exact site, report, mode, USD price and expanded received amount",async()=>{
+  await start();
+  const sid=row().stripe_session_id;
+  confirmSession();
+  const session=sessions.get(sid);
+  for (const patch of [{id:"wrong"},{livemode:true},{currency:"eur"},{amount_total:1},
+    {metadata:{audit_id:other,site_id:utils.SITE}},{metadata:{audit_id:id,site_id:"other"}},
+    {mode:"subscription"},{payment_intent:null},{payment_intent:"pi_only"}]) {
+    sessions.set(sid,{...session,...patch});
+    assert.equal((await statusRequest()).status,503);
+  }
+  sessions.set(sid,session);
+  for (const patch of [{amount_received:0},{amount_received:undefined},{amount_received:1499},
+    {amount:99},{status:"processing"},{id:"bad"},{currency:"eur"},{livemode:true}]) {
+    confirmSession(sid,patch);
+    assert.equal((await statusRequest()).status,503);
+  }
+  confirmSession(sid,{amount_received:5});
+  assert.equal((await send(sessions.get(sid))).status,503);
+  assert.equal(writes,0);
+  assert.equal(records("payments").length,0);
+  assert.equal(calls.length,1);
+});
+
+test("historical settlement is independent of current open attempt and does not release its link",async()=>{
+  const {old,current}=await rotateVerified();
+  confirmSession(old.id);
+  const res=await statusRequest();
+  assert.deepEqual(await res.json(),{paid:true});
+  assert.equal(row().stripe_session_id,current.id);
+  assert.equal(records("payments")[0].session,old.id);
+  assert.equal(records("exceptions")[0].reason,"superseded_paid");
+  assert.equal(calls.length,2);
+  assert.equal((await send(current)).status,200);
+  assert.equal(records("payments").length,2);
+  assert.equal(writes,1);
+});
+
+test("status with a concurrent delivery or lost payment acknowledgment grants one entitlement",async()=>{
+  await start();
+  const event=confirmSession();
+  failure="pay_lost";
+  assert.equal((await statusRequest()).status,200);
+  failure=null;
+  assert.equal((await send(event)).status,200);
+  assert.equal(writes,1);
+  assert.equal(records("payments").length,1);
+});
+
+test("simultaneous webhook and status checks converge without another sale",async()=>{
+  await start();
+  const event=confirmSession();
+  const results=await Promise.all([statusRequest(),send(event),statusRequest()]);
+  assert.ok(results.every(r=>r.status===200));
+  assert.equal(writes,1);
+  assert.equal(records("payments").length,1);
+  assert.equal(calls.length,1);
+});
+
+test("unavailable credentials, provider or settlement never authorize status or return a link",async()=>{
+  await start();
+  confirmSession();
+  for(failure of ["pay","retrieve","lookup","throw"]){
+    const res=await statusRequest();
+    assert.equal(res.status,503);
+    assert.deepEqual(await res.json(),{paid:false});
+  }
+  failure=null;
+  env=syntheticConfig("live");
+  assert.equal((await statusRequest()).status,409);
+  env=syntheticConfig();
+  delete env.STRIPE_API_PIN;
+  assert.equal((await statusRequest()).status,503);
+  assert.equal(writes,0);
+  assert.equal(calls.length,1);
+});
+
+test("changed PaymentIntent preserves the decision and holds sales until independently resolved",async()=>{
+  const {old}=await simulatePriorRotation();
+  await send(old,successType);
+  db.exec("UPDATE reviews SET resolved_at='prior'");
+  assert.equal((await send(old,successType)).status,200);
+  const changed={...old,payment_intent:"pi_different"};
+  assert.equal((await send(changed,successType)).status,503);
+  assert.equal((await send(changed,successType)).status,503);
+  assert.equal(reviewRows()[0].resolved_at,"prior");
+  assert.equal(records("evidence").length,2);
+  assert.equal((await start()).status,409);
+  db.exec("INSERT INTO resolutions SELECT rowid FROM evidence WHERE intent='pi_different'");
+  assert.equal((await send(changed,successType)).status,200);
+  assert.equal((await send({...changed,payment_intent:"pi_third"},successType)).status,503);
+  assert.equal((await start()).status,409);
+  assert.equal(reviewRows()[0].resolved_at,"prior");
+  assert.equal(records("evidence").length,3);
+  assert.equal(writes,0);
+});
+
+test("one disposition cannot clear another outstanding renewal",async()=>{
+  const {old}=await simulatePriorRotation();
+  await send(old,successType);
+  db.exec("UPDATE reviews SET resolved_at='historical'; DELETE FROM evidence");
+  const original=reviewRows();
+  for(const intent of ["pi_first","pi_later","pi_later"]){
+    assert.equal((await send({...old,payment_intent:intent},successType)).status,503);
+  }
+  assert.equal(records("evidence").length,2);
+  db.exec("INSERT INTO resolutions SELECT rowid FROM evidence WHERE intent='pi_first'");
+  const held=await start();
+  assert.equal(held.status,409);
+  assert.equal((await held.json()).url,undefined);
+  assert.equal(held.headers.get("set-cookie"),null);
+  assert.deepEqual(reviewRows(),original);
+  assert.equal(records("payments").length,0);
+  assert.equal(row().is_paid,0);
+});
+
+test("both report views offer status when sales, failure or expiry hide the purchase button",()=>{
+  const audit={id,access_token:token,is_paid:false,checkout_attempt:other,stripe_session_id:"cs_sample",
+    scope_score:70,score_deductions:[],extracted_quote:{},audit_result:{free_preview:{top_2_gaps:[]}}};
+  for(const readOnly of [false,true]){
+    for(const state of ["off","failed","expired"]){
+      env.ENABLE_STRIPE_PAYMENTS=state==="off"?"false":"true";
+      audit.expires_at=new Date(state==="expired"?0:Date.now()+10000).toISOString();
+      audit.checkout_failed_intent=state==="failed"?"pi_failed":null;
+      const tree=imports["./Report"].Report({audit,readOnly});
+      const action=tree.props.children.find(e=>e?.type===imports["./PaymentStatus"].PaymentStatus);
+      assert.deepEqual(action.props.authorization,readOnly?{ref:id}:{token});
+      const html=require("react-dom/server").renderToStaticMarkup(tree);
+      assert.match(html,/synthetic status button/);
+      assert.doesNotMatch(html,/synthetic buy button/);
+    }
+  }
 });

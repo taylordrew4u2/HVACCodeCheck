@@ -1,5 +1,6 @@
 import { canPurchase, newCheckoutsEnabled, priceCents } from "@/lib/checkout";
 import type { QuoteAuditRow } from "@/lib/types";
+import { PaymentStatus } from "./PaymentStatus";
 import { UnlockButton } from "./UnlockButton";
 
 export function Report({ audit, readOnly = false }: { audit: QuoteAuditRow; readOnly?: boolean }) {
@@ -45,6 +46,9 @@ export function Report({ audit, readOnly = false }: { audit: QuoteAuditRow; read
         </ul>
       </section>
 
+      {!is_paid && (readOnly || audit.checkout_attempt || audit.stripe_session_id || audit.checkout_failed_intent) && (
+        <PaymentStatus authorization={readOnly ? { ref: audit.id } : { token: audit.access_token }} />
+      )}
       {is_paid ? (
         <div className="space-y-6">
           <section className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm">
