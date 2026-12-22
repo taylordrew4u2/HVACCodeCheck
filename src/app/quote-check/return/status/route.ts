@@ -54,23 +54,17 @@ export async function POST(req: NextRequest) {
         const sid = row.session_id;
         if (typeof sid !== "string" || !sid || !Number.isSafeInteger(row.amount) ||
             row.amount <= 0 || row.currency !== "usd") throw new Error();
-        const session = await readBoundSession(db, stripe, audit.id, account, live, row.amount, sid, true);
+        const { session, settled } = await readBoundSession(db, stripe, audit.id, account, live, row.amount, sid, true);
+        if (settled) {
+          paid = true;
+          continue;
+        }
         if (session.status !== "complete") continue;
+        // A pending hold was recorded even if the expanded intent is inconsistent.
         const intent = session.payment_intent;
-        if (!intent || typeof intent === "string" || !/^pi_[A-Za-z0-9]+$/.test(intent.id) ||
-            intent.amount !== row.amount || intent.currency !== row.currency) throw new Error();
-        const pending = session.payment_status === "unpaid" && intent.status !== "succeeded";
-        if (pending) continue; // Already persisted by readBoundSession.
-        if (session.payment_status !== "paid" || intent.status !== "succeeded" ||
-            intent.amount_received !== row.amount) throw new Error();
-        const { data, error } = await db.rpc("hvac_payment_event", {
-          p_kind: "paid", p_audit: audit.id, p_account: account, p_live: live,
-          p_amount: row.amount, p_currency: row.currency, p_session: sid, p_intent: intent.id,
-        });
-        if (error) throw error;
-        if (data === "superseded_paid" || data === "additional_payment") diagnostic(data, sid);
-        else if (data !== "fulfilled" && data !== "duplicate") throw new Error();
-        paid = true;
+        if (session.payment_status !== "unpaid" || !intent || typeof intent === "string" ||
+            !/^pi_[A-Za-z0-9]+$/.test(intent.id) || intent.amount !== row.amount ||
+            intent.currency !== row.currency || intent.status === "succeeded") throw new Error();
       } catch {
         unavailable = true;
         diagnostic("unfulfilled");

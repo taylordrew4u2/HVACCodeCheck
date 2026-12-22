@@ -4,6 +4,7 @@ function ledgerFixture(db) {
   db.exec(`
     CREATE TABLE attempts(attempt TEXT PRIMARY KEY,audit TEXT,account TEXT,live INTEGER,amount INTEGER,stamp INTEGER,origin TEXT);
     CREATE TABLE bindings(session TEXT PRIMARY KEY,attempt TEXT UNIQUE);
+    CREATE TABLE create_checks(check_id TEXT PRIMARY KEY,attempt TEXT,signal TEXT);
     CREATE TABLE checkout_reads(check_id TEXT PRIMARY KEY,attempt TEXT);
     CREATE TABLE facts(attempt TEXT,kind TEXT,PRIMARY KEY(attempt,kind));
     CREATE TABLE payments(session TEXT PRIMARY KEY,attempt TEXT UNIQUE,intent TEXT UNIQUE,audit TEXT);
@@ -29,13 +30,26 @@ function ledgerFixture(db) {
     if(r.checkout_attempt && (!a || a.audit!==r.id || a.account!==account || !!a.live!==live ||
         a.amount!==amount || a.amount!==r.checkout_amount || a.origin!=="new")) return "review";
     if(binding(r.checkout_attempt)!==r.stripe_session_id) return "conflict";
-    if(op==="bind" || op==="uncertain"){
-      if(t!==r.checkout_attempt || !get("SELECT 1 FROM facts WHERE attempt=? AND kind='dispatched'",t))return "conflict";
-      if(op==="uncertain"){fact(t,"uncertain");return "uncertain";}
-      if(binding(t))return binding(t)===s?"bound":"conflict";
-      if(get("SELECT 1 FROM bindings WHERE session=?",s))return "duplicate_binding";
-      run("INSERT INTO bindings VALUES(?,?)",s,t);
-      run("UPDATE quote_audits SET stripe_session_id=? WHERE id=?",s,r.id);
+    if(["bind","bind_paid","bind_pending","uncertain"].includes(op)){
+      const check=p.p_previous;
+      if(t!==r.checkout_attempt || !get("SELECT 1 FROM create_checks WHERE check_id=? AND attempt=? AND signal IS NULL",check,t))return "conflict";
+      if(op==="uncertain"){
+        fact(t,"uncertain");
+        run("DELETE FROM create_checks WHERE check_id=?",check);
+        return "uncertain";
+      }
+      if(!s || (binding(t) && binding(t)!==s))return "conflict";
+      if(!binding(t)){
+        if(get("SELECT 1 FROM bindings WHERE session=?",s))return "duplicate_binding";
+        run("INSERT INTO bindings VALUES(?,?)",s,t);
+        run("UPDATE quote_audits SET stripe_session_id=? WHERE id=?",s,r.id);
+      }
+      if(op==="bind")run("DELETE FROM create_checks WHERE check_id=?",check);
+      else {
+        run("UPDATE create_checks SET signal=? WHERE check_id=?",op==="bind_paid"?"paid":"unpaid",check);
+        if(op==="bind_pending")fact(t,"pending");
+        if(fault==="signal_rollback")throw Error();
+      }
       return "bound";
     }
     if(r.is_paid || get("SELECT 1 FROM entitlements WHERE audit=?",r.id))return "paid";
@@ -44,6 +58,9 @@ function ledgerFixture(db) {
     if(r.checkout_failed_intent || renewalPending(r.id) || get("SELECT 1 FROM reviews WHERE audit_id=? AND resolved_at IS NULL",r.id) ||
         get("SELECT 1 FROM facts JOIN attempts USING(attempt) WHERE audit=? AND kind IN ('pending','failed')",r.id))return "review";
     if(get("SELECT 1 FROM checkout_reads JOIN attempts USING(attempt) WHERE audit=?",r.id))return "read_hold";
+    if(get(`SELECT 1 FROM create_checks c JOIN attempts USING(attempt) WHERE audit=?
+        AND (?<>'begin_create' OR ? IS NOT NULL OR c.attempt<>? OR c.signal IS NOT NULL)`,
+        r.id,op,r.stripe_session_id,t))return "review";
     if(op==="reserve" || op==="rotate"){
       if(r.checkout_attempt!==p.p_previous || r.stripe_session_id!==s)return "changed";
       if(op==="rotate")fact(p.p_previous,"expired");
@@ -53,8 +70,9 @@ function ledgerFixture(db) {
       return "reserved";
     }
     if(!a || t!==a.attempt || r.stripe_session_id!==s)return "changed";
-    if(op==="dispatch"){
+    if(op==="begin_create"){
       if(Date.now()-a.stamp>=3600000 || Date.now()<a.stamp)return "uncertain";
+      run("INSERT INTO create_checks VALUES(?,?,NULL)",p.p_previous,t);
       fact(t,"dispatched");
     }
     if(op==="release")fact(t,"issued");
@@ -118,11 +136,26 @@ function ledgerFixture(db) {
     }
     return "finished";
   }
+  function settleRead(r,p,fault){
+    const held=get(`SELECT * FROM checkout_reads JOIN attempts USING(attempt) JOIN bindings USING(attempt)
+      WHERE check_id=? AND session=?`,p.p_check,p.p_session);
+    if(!held || held.audit!==r.id || held.account!==p.p_account || !!held.live!==p.p_live ||
+       held.amount!==p.p_amount)return "conflict";
+    const outcome=event(r,{...p,p_kind:"paid"},fault);
+    if(!["duplicate","fulfilled","superseded_paid","additional_payment"].includes(outcome))return "conflict";
+    if(fault==="before_read_cleanup" ||
+       !get("SELECT 1 FROM payments WHERE session=? AND intent=? AND audit=?",p.p_session,p.p_intent,r.id) ||
+       !get("SELECT 1 FROM entitlements WHERE audit=?",r.id) ||
+       !run("DELETE FROM checkout_reads WHERE check_id=? AND attempt=?",p.p_check,held.attempt).changes)throw Error();
+    return outcome;
+  }
   function execute(name,p,fault){
     db.exec("BEGIN");
     try {
       const r=get("SELECT * FROM quote_audits WHERE id=?",p.p_audit);
-      const result=!r?"missing_report":name==="hvac_checkout_read"?read(r,p,fault):name==="hvac_checkout_step"?step(r,p,fault):event(r,p,fault);
+      const handler={hvac_settle_checkout_read:settleRead,hvac_checkout_read:read,
+        hvac_checkout_step:step,hvac_payment_event:event}[name];
+      const result=r?handler(r,p,fault):"missing_report";
       db.exec("COMMIT");
       return result;
     } catch(e){db.exec("ROLLBACK");throw e;}
