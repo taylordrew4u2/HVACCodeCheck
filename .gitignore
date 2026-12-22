@@ -3,10 +3,24 @@ node_modules
 .open-next
 .wrangler
 out
+# Local environment files and credentials
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 .dev.vars
+.dev.vars.*
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Customer documents, database exports and runtime logs
+/backup_snapshot/
+/quote-uploads/
+*.dump
+*.log
+
 .DS_Store
 *.tsbuildinfo
 next-env.d.ts

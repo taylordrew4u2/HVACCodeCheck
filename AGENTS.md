@@ -33,7 +33,7 @@ Choose **Path A** by default unless the human explicitly requests Fly.io:
 
 1. **Choose Path A (`Cloudflare Workers Free`)** if:
    - You want a **strict mathematical $0.00/month ceiling** where traffic spikes hit a hard 100,000 req/day cap rather than charging a credit card, OR
-   - The user already runs other apps on Fly.io (such as `hellishot-web-taylor.fly.dev`) that consume part of their `$5/month` Fly organization credit, OR
+   - The user already runs other apps on Fly.io that consume part of their `$5/month` Fly organization credit, OR
    - `hvaccodecheck.com` is already registered in the user's Cloudflare account (allowing 1-step custom domain binding in Wrangler with zero external A/AAAA IP glue).
 2. **Choose Path B (`Fly.io Free Plan`)** ONLY if:
    - The user explicitly asks for Fly.io container hosting AND `fly apps list` confirms fewer than 3 total Machines across the personal org with estimated monthly run time well below `$3.50/mo`, AND the account is NOT on an unverified 7-day `$1` trial.
