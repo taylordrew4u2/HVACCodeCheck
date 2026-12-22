@@ -17,6 +17,8 @@ In a second terminal run `npm run verify -- http://127.0.0.1:3000`. This checks 
 
 ## Free deployment safeguards
 
+The deploy script uses the named Wrangler profile `hvaccodecheck`. Create it once on a new workstation with `npx wrangler auth create hvaccodecheck --scopes user:read account:read workers_scripts:write workers_routes:write zone:read`. Verify the target account and its Workers plan in the dashboard before running `CONFIRMED_WORKERS_FREE=1 npm run deploy:cf`. The command rebuilds, dry-runs, deploys and checks both live hostnames.
+
 Confirm Workers Free separately from the zone plan. Use the existing Supabase Free project. Never enable trials, paid plans or billing to handle quota errors. Keep the OpenNext static asset cache read-only. Rebuild to refresh prerendered pages. No R2 or Durable Objects are configured.
 
 The Cloudflare workflow is a manual dry run. Pushes do not deploy. The backup workflow needs ENABLE_HVAC_BACKUP=true and the repository secrets SUPABASE_URL, SUPABASE_ANON_KEY and CRON_SECRET. It stores only the public tables for 30 days. Keep Actions spending disabled and check the remaining free allowance before enabling it. The Fly workflow is disabled.

@@ -22,6 +22,6 @@ JS
 npx --no-install tsc --noEmit
 npm run build
 npm run build:cf
-node_modules/.bin/wrangler deploy --dry-run --minify
-node_modules/.bin/wrangler deploy --minify --secrets-file "$tmp/runtime.json"
+node_modules/.bin/wrangler deploy --profile hvaccodecheck --dry-run --minify
+node_modules/.bin/wrangler deploy --profile hvaccodecheck --minify --secrets-file "$tmp/runtime.json"
 bash scripts/verify_deployment.sh https://hvaccodecheck.com
