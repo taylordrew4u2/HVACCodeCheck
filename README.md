@@ -1,0 +1,24 @@
+# HVACCodeCheck
+
+## Local verification
+
+Use Node 22 LTS or a newer compatible Node release. Install the locked dependencies in the project directory. Keep .env.local and .dev.vars private. Set NEXT_PUBLIC_SITE_URL=https://hvaccodecheck.com, NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY before building for production. The catalog can fall back to bundled JSON, so check database health separately. Build-time public variables are included in the generated app.
+
+```sh
+npm ci
+npx tsc --noEmit
+npm run build
+npm run build:cf
+npx wrangler deploy --dry-run --minify
+npm run start -- -H 127.0.0.1 -p 3000
+```
+
+In a second terminal run `npm run verify -- http://127.0.0.1:3000`. This checks the production sitemap origin and simulates the www request locally. Repeat against https://hvaccodecheck.com after publication. Only the live check verifies public routing.
+
+## Free deployment safeguards
+
+Confirm Workers Free separately from the zone plan. Use the existing Supabase Free project. Never enable trials, paid plans or billing to handle quota errors. Keep the OpenNext static asset cache read-only. Rebuild to refresh prerendered pages. No R2 or Durable Objects are configured.
+
+The Cloudflare workflow is a manual dry run. Pushes do not deploy. The backup workflow needs ENABLE_HVAC_BACKUP=true and the repository secrets SUPABASE_URL, SUPABASE_ANON_KEY and CRON_SECRET. It stores only the public tables for 30 days. Keep Actions spending disabled and check the remaining free allowance before enabling it. The Fly workflow is disabled.
+
+The current release uses a nine-item browser checklist. Quote uploads, Stripe checkout, call tracking and report creation remain inactive. Only the Supabase public URL, public key and CRON_SECRET are passed to Wrangler by the release script. The full upload feature needs a separate privacy and provider review before enabling it. Never send personal estimates to unpaid Gemini.

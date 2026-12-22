@@ -1,0 +1,2125 @@
+{
+  "fault_codes": [
+    {
+      "id": "seed-1",
+      "brand": "carrier",
+      "board_family": "58STA/58MVC Control",
+      "equipment_type": "furnace",
+      "code_display": "12",
+      "code_slug": "code-12",
+      "meaning": "Blower On After Power Up (90-second purge cycle)",
+      "severity": "diy_safe",
+      "safe_first_checks": [
+        "Wait 90 seconds after restoring breaker or furnace door switch",
+        "Verify thermostat fan setting is on AUTO rather than ON"
+      ],
+      "likely_parts": [
+        {
+          "part": "Thermostat relay / fan wire check",
+          "part_cost_usd": [
+            0,
+            35
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Carrier 58-Series Gas Furnace Service Manual \u2014 LED Status Code Table"
+    },
+    {
+      "id": "seed-2",
+      "brand": "carrier",
+      "board_family": "58STA/58MVC Control",
+      "equipment_type": "furnace",
+      "code_display": "13",
+      "code_slug": "code-13",
+      "meaning": "Limit Circuit Lockout (Repeated open high-temperature limit switch)",
+      "severity": "critical_safety",
+      "safe_first_checks": [
+        "Power down furnace at thermostat and allow unit to cool",
+        "Inspect and replace severely clogged return air filter"
+      ],
+      "likely_parts": [
+        {
+          "part": "Pleated return air filter",
+          "part_cost_usd": [
+            15,
+            35
+          ]
+        },
+        {
+          "part": "Primary high-limit switch",
+          "part_cost_usd": [
+            25,
+            65
+          ]
+        },
+        {
+          "part": "Blower run capacitor",
+          "part_cost_usd": [
+            18,
+            45
+          ]
+        }
+      ],
+      "safety_warning": "Repeated limit lockouts indicate severe overheating or flame rollout trip. Do not jumper limit switches; inspect heat exchanger integrity.",
+      "oem_citation": "Carrier 58-Series Gas Furnace Service Manual \u2014 Limit Lockout"
+    },
+    {
+      "id": "seed-3",
+      "brand": "carrier",
+      "board_family": "58STA/58MVC Control",
+      "equipment_type": "furnace",
+      "code_display": "14",
+      "code_slug": "code-14",
+      "meaning": "Ignition Lockout (Failed to sense flame after 3 trials)",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Confirm main gas shutoff valve is open and other gas appliances operate",
+        "Check furnace sight glass to verify whether hot surface igniter glows orange"
+      ],
+      "likely_parts": [
+        {
+          "part": "Flame sensor rod cleaning/replacement",
+          "part_cost_usd": [
+            15,
+            40
+          ]
+        },
+        {
+          "part": "Silicon nitride hot surface igniter",
+          "part_cost_usd": [
+            35,
+            85
+          ]
+        }
+      ],
+      "safety_warning": "If you smell raw gas near the cabinet, shut off gas supply and leave the area immediately.",
+      "oem_citation": "Carrier 58-Series Service Guide \u2014 Ignition Proving"
+    },
+    {
+      "id": "seed-4",
+      "brand": "carrier",
+      "board_family": "58STA/58MVC Control",
+      "equipment_type": "furnace",
+      "code_display": "21",
+      "code_slug": "code-21",
+      "meaning": "Gas Heating Lockout (Gas valve relay fault sensed on control board)",
+      "severity": "critical_safety",
+      "safe_first_checks": [
+        "Turn off heating call at thermostat",
+        "Cycle furnace breaker once after 60 seconds to check if board fault clears"
+      ],
+      "likely_parts": [
+        {
+          "part": "Integrated furnace control board",
+          "part_cost_usd": [
+            140,
+            320
+          ]
+        },
+        {
+          "part": "24V gas valve assembly",
+          "part_cost_usd": [
+            110,
+            240
+          ]
+        }
+      ],
+      "safety_warning": "Do not attempt to bypass or rewire gas valve relays. Improper voltage on gas valve circuits creates combustion hazards.",
+      "oem_citation": "Carrier Integrated Furnace Control Troubleshooting Chart"
+    },
+    {
+      "id": "seed-5",
+      "brand": "carrier",
+      "board_family": "58STA/58MVC Control",
+      "equipment_type": "furnace",
+      "code_display": "24",
+      "code_slug": "code-24",
+      "meaning": "Secondary Voltage Fuse Open (24VAC control circuit short)",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Turn off power at service switch before opening blower compartment",
+        "Inspect low-voltage thermostat wire bundle near outdoor condenser for chewed or pinched insulation"
+      ],
+      "likely_parts": [
+        {
+          "part": "3A or 5A automotive blade fuse",
+          "part_cost_usd": [
+            3,
+            10
+          ]
+        },
+        {
+          "part": "24V contactor coil",
+          "part_cost_usd": [
+            25,
+            55
+          ]
+        }
+      ],
+      "safety_warning": "Replacing a blown 3A/5A fuse without locating the 24V wire short will blow the replacement fuse immediately.",
+      "oem_citation": "Carrier Control Board Diagnostics \u2014 Low-Voltage Protection"
+    },
+    {
+      "id": "seed-6",
+      "brand": "carrier",
+      "board_family": "58STA/58MVC Control",
+      "equipment_type": "furnace",
+      "code_display": "31",
+      "code_slug": "code-31",
+      "meaning": "Pressure Switch Did Not Close or Reopened (Vent/inducer airflow issue)",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Check exterior PVC intake and exhaust pipes for snow, ice, leaves, or bird nests",
+        "Ensure condensate drain trap on high-efficiency furnace is not backed up with water"
+      ],
+      "likely_parts": [
+        {
+          "part": "Pressure switch silicone tubing",
+          "part_cost_usd": [
+            8,
+            20
+          ]
+        },
+        {
+          "part": "Draft inducer pressure switch",
+          "part_cost_usd": [
+            35,
+            90
+          ]
+        }
+      ],
+      "safety_warning": "Never bypass a furnace pressure switch; it verifies safe exhaust venting of carbon monoxide.",
+      "oem_citation": "Carrier Condensing Furnace Venting & Pressure Diagnostics"
+    },
+    {
+      "id": "seed-7",
+      "brand": "carrier",
+      "board_family": "58STA/58MVC Control",
+      "equipment_type": "furnace",
+      "code_display": "33",
+      "code_slug": "code-33",
+      "meaning": "Limit Circuit Fault (High-limit or flame rollout switch currently open)",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Replace dirty disposable air filter immediately",
+        "Open closed or blocked supply vents and clear furniture off return grilles"
+      ],
+      "likely_parts": [
+        {
+          "part": "High-MERV replacement filter",
+          "part_cost_usd": [
+            15,
+            35
+          ]
+        },
+        {
+          "part": "Primary temperature limit switch",
+          "part_cost_usd": [
+            25,
+            65
+          ]
+        }
+      ],
+      "safety_warning": "If a manual-reset rollout switch near the burners tripped, stop operation and have a licensed technician test for backdrafting or cracked heat exchanger cells.",
+      "oem_citation": "Carrier 58-Series Fault Code 33 Diagnostic Bulletin"
+    },
+    {
+      "id": "seed-8",
+      "brand": "carrier",
+      "board_family": "58STA/58MVC Control",
+      "equipment_type": "furnace",
+      "code_display": "34",
+      "code_slug": "code-34",
+      "meaning": "Ignition Proving Failure (Single failed ignition attempt, retrying)",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Observe burner ignition sequence through cabinet viewing window",
+        "Note whether burners light for 2\u20134 seconds and shut off (classic dirty flame sensor symptom)"
+      ],
+      "likely_parts": [
+        {
+          "part": "Flame sensor rod",
+          "part_cost_usd": [
+            15,
+            40
+          ]
+        },
+        {
+          "part": "Hot surface igniter",
+          "part_cost_usd": [
+            35,
+            85
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Carrier 58-Series Service Manual \u2014 Code 34"
+    },
+    {
+      "id": "seed-9",
+      "brand": "carrier",
+      "board_family": "Infinity / Performance Heat Pump",
+      "equipment_type": "heat_pump",
+      "code_display": "45",
+      "code_slug": "code-45",
+      "meaning": "Control Board Hardware Lockout or Internal Processor Fault",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Turn off disconnect/breaker for 2 minutes to perform a hard power reset",
+        "Check for recent power surge or brownout conditions"
+      ],
+      "likely_parts": [
+        {
+          "part": "Defrost / communicating control board",
+          "part_cost_usd": [
+            160,
+            380
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Carrier Heat Pump Control Diagnostics"
+    },
+    {
+      "id": "seed-10",
+      "brand": "carrier",
+      "board_family": "38MARB / Ductless Mini-Split",
+      "equipment_type": "mini_split",
+      "code_display": "E1",
+      "code_slug": "e1",
+      "meaning": "Indoor-to-Outdoor Unit Communication Error",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Reset main 240V mini-split breaker for 3 minutes",
+        "Check outdoor disconnect box to ensure power was not shut off by landscapers or maintenance"
+      ],
+      "likely_parts": [
+        {
+          "part": "Shielded 14/4 communication cable check",
+          "part_cost_usd": [
+            30,
+            90
+          ]
+        },
+        {
+          "part": "Outdoor inverter PCB",
+          "part_cost_usd": [
+            180,
+            420
+          ]
+        }
+      ],
+      "safety_warning": "Outdoor inverter boards retain high-voltage DC bus charge after shutdown; technician service only.",
+      "oem_citation": "Carrier Ductless Split Troubleshooting Guide"
+    },
+    {
+      "id": "seed-11",
+      "brand": "trane",
+      "board_family": "S8X / S9V2 Integrated Furnace",
+      "equipment_type": "furnace",
+      "code_display": "2 Blinks",
+      "code_slug": "2-blinks",
+      "meaning": "System Lockout \u2014 No Flame Sensed / Retries Exceeded",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Verify main gas supply valve and utility meter are open",
+        "Reset call for heat at thermostat to observe whether igniter glows and gas clicks on"
+      ],
+      "likely_parts": [
+        {
+          "part": "Flame sensor rod",
+          "part_cost_usd": [
+            18,
+            45
+          ]
+        },
+        {
+          "part": "Silicon nitride igniter",
+          "part_cost_usd": [
+            40,
+            95
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Trane S-Series Integrated Furnace Control LED Guide"
+    },
+    {
+      "id": "seed-12",
+      "brand": "trane",
+      "board_family": "S8X / S9V2 Integrated Furnace",
+      "equipment_type": "furnace",
+      "code_display": "3 Blinks",
+      "code_slug": "3-blinks",
+      "meaning": "Pressure Switch Error (Open when should be closed, or closed before inducer start)",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Inspect outdoor PVC exhaust termination for frost, wasp nests, or debris",
+        "Check clear condensate drain hose at furnace base for standing water"
+      ],
+      "likely_parts": [
+        {
+          "part": "Pressure switch assembly",
+          "part_cost_usd": [
+            45,
+            110
+          ]
+        },
+        {
+          "part": "Draft inducer motor assembly",
+          "part_cost_usd": [
+            160,
+            340
+          ]
+        }
+      ],
+      "safety_warning": "Pressure switches guard against blocked flue gases; never tape or jumper contacts.",
+      "oem_citation": "Trane Gas Furnace Service Facts \u2014 3-Flash Diagnostic"
+    },
+    {
+      "id": "seed-13",
+      "brand": "trane",
+      "board_family": "S8X / S9V2 Integrated Furnace",
+      "equipment_type": "furnace",
+      "code_display": "4 Blinks",
+      "code_slug": "4-blinks",
+      "meaning": "Open High-Temperature Limit Device",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Install a clean, properly sized air filter (avoid overly restrictive MERV 13+ 1-inch filters if ductwork is undersized)",
+        "Confirm all supply dampers and room registers are fully open"
+      ],
+      "likely_parts": [
+        {
+          "part": "1-inch MERV 8 pleated filter",
+          "part_cost_usd": [
+            12,
+            25
+          ]
+        },
+        {
+          "part": "Auto-reset high limit thermostat",
+          "part_cost_usd": [
+            28,
+            70
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Trane Integrated Control \u2014 4-Flash Limit Fault"
+    },
+    {
+      "id": "seed-14",
+      "brand": "trane",
+      "board_family": "S8X / S9V2 Integrated Furnace",
+      "equipment_type": "furnace",
+      "code_display": "5 Blinks",
+      "code_slug": "5-blinks",
+      "meaning": "Flame Sensed When Gas Valve Should Be Closed",
+      "severity": "critical_safety",
+      "safe_first_checks": [
+        "Shut off gas shutoff valve adjacent to furnace immediately",
+        "Leave blower running to purge cabinet and contact a licensed HVAC technician"
+      ],
+      "likely_parts": [
+        {
+          "part": "24V redundant gas valve",
+          "part_cost_usd": [
+            130,
+            265
+          ]
+        },
+        {
+          "part": "Control board flame-sense circuit",
+          "part_cost_usd": [
+            150,
+            330
+          ]
+        }
+      ],
+      "safety_warning": "CRITICAL SAFETY: Indicates a sticking gas valve or lingering burner flame. Shut off manual gas cock immediately.",
+      "oem_citation": "Trane S-Series Safety Lockout \u2014 5-Flash Alert"
+    },
+    {
+      "id": "seed-15",
+      "brand": "trane",
+      "board_family": "S8X / S9V2 Integrated Furnace",
+      "equipment_type": "furnace",
+      "code_display": "6 Blinks",
+      "code_slug": "6-blinks",
+      "meaning": "115VAC Reversed Line Polarity or Poor Chassis Ground",
+      "severity": "critical_safety",
+      "safe_first_checks": [
+        "If furnace is plugged into a temporary generator or outlet adapter, restore dedicated hardwired circuit",
+        "Verify breaker was not recently rewired"
+      ],
+      "likely_parts": [
+        {
+          "part": "Line/neutral wiring correction & ground bond",
+          "part_cost_usd": [
+            0,
+            50
+          ]
+        }
+      ],
+      "safety_warning": "High-voltage 120V wiring hazard. Turn off circuit breaker before inspecting junction box.",
+      "oem_citation": "Trane Installation & Service Manual \u2014 6-Flash Polarity"
+    },
+    {
+      "id": "seed-16",
+      "brand": "trane",
+      "board_family": "S8X / S9V2 Integrated Furnace",
+      "equipment_type": "furnace",
+      "code_display": "7 Blinks",
+      "code_slug": "7-blinks",
+      "meaning": "Gas Valve Circuit Error (External voltage or relay fault)",
+      "severity": "critical_safety",
+      "safe_first_checks": [
+        "Power cycle furnace once at breaker after waiting 2 minutes",
+        "Do not attempt manual gas lighting"
+      ],
+      "likely_parts": [
+        {
+          "part": "Integrated furnace control board",
+          "part_cost_usd": [
+            150,
+            340
+          ]
+        },
+        {
+          "part": "Gas valve harness/assembly",
+          "part_cost_usd": [
+            130,
+            260
+          ]
+        }
+      ],
+      "safety_warning": "Combustion safety circuit lockout \u2014 requires multimeter testing by a qualified technician.",
+      "oem_citation": "Trane S-Series Diagnostic Table \u2014 7 Blinks"
+    },
+    {
+      "id": "seed-17",
+      "brand": "trane",
+      "board_family": "S8X / S9V2 Integrated Furnace",
+      "equipment_type": "furnace",
+      "code_display": "8 Blinks",
+      "code_slug": "8-blinks",
+      "meaning": "Low Flame Sense Current (Weak microamp signal \u2014 dirty flame rod warning)",
+      "severity": "diy_safe",
+      "safe_first_checks": [
+        "System may still run temporarily, signaling preventative maintenance is needed soon",
+        "Schedule flame sensor cleaning before total 2-blink lockout occurs on a cold night"
+      ],
+      "likely_parts": [
+        {
+          "part": "Fine abrasive pad / replacement flame rod",
+          "part_cost_usd": [
+            15,
+            45
+          ]
+        }
+      ],
+      "safety_warning": "Always turn off 120V furnace switch and allow burners to cool completely before touching internal components.",
+      "oem_citation": "Trane Service Facts \u2014 Weak Flame Signal Warning"
+    },
+    {
+      "id": "seed-18",
+      "brand": "trane",
+      "board_family": "S8X / S9V2 Integrated Furnace",
+      "equipment_type": "furnace",
+      "code_display": "9 Blinks",
+      "code_slug": "9-blinks",
+      "meaning": "Open Inducer Limit Switch or Rollout Switch",
+      "severity": "critical_safety",
+      "safe_first_checks": [
+        "Turn heating system off at thermostat",
+        "Check whether manual-reset rollout switch tripped due to delayed ignition or soot"
+      ],
+      "likely_parts": [
+        {
+          "part": "Rollout thermal fuse/switch",
+          "part_cost_usd": [
+            20,
+            55
+          ]
+        },
+        {
+          "part": "Heat exchanger & flue inspection",
+          "part_cost_usd": [
+            0,
+            0
+          ]
+        }
+      ],
+      "safety_warning": "CRITICAL SAFETY: Flame rollout trip means fire exited the burner box. Do not reset repeatedly without combustion testing.",
+      "oem_citation": "Trane S9V2 Safety Circuit Manual"
+    },
+    {
+      "id": "seed-19",
+      "brand": "trane",
+      "board_family": "ComfortLink II / XV Communicating",
+      "equipment_type": "ac",
+      "code_display": "Err 126",
+      "code_slug": "err-126",
+      "meaning": "Outdoor Unit Communication Lost on Communicating Bus",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Verify outdoor 240V AC breaker in main electrical panel has not tripped",
+        "Inspect low-voltage wire entering outdoor condenser for weed-trimmer damage"
+      ],
+      "likely_parts": [
+        {
+          "part": "Outdoor control board / transformer",
+          "part_cost_usd": [
+            165,
+            390
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Trane ComfortLink II Alert Code Reference"
+    },
+    {
+      "id": "seed-20",
+      "brand": "trane",
+      "board_family": "ComfortLink II / XV Variable Speed",
+      "equipment_type": "heat_pump",
+      "code_display": "Err 89",
+      "code_slug": "err-89",
+      "meaning": "Variable-Speed Compressor Drive Overcurrent or High-Pressure Cutout",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Gently rinse heavy cottonwood, dust, or grass clippings off exterior condenser fins with a garden hose (power off)",
+        "Confirm indoor air filter is clean during heating mode"
+      ],
+      "likely_parts": [
+        {
+          "part": "High-pressure cutout switch",
+          "part_cost_usd": [
+            35,
+            85
+          ]
+        },
+        {
+          "part": "Inverter drive module",
+          "part_cost_usd": [
+            320,
+            780
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Trane XV Variable Speed Drive Service Bulletin"
+    },
+    {
+      "id": "seed-21",
+      "brand": "goodman",
+      "board_family": "PCBBF / GMEC96 Furnace Control",
+      "equipment_type": "furnace",
+      "code_display": "1 Flash",
+      "code_slug": "1-flash",
+      "meaning": "System Lockout After Failed Ignition Trials",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Verify home propane tank level or natural gas meter valve",
+        "Turn thermostat to OFF for 60 seconds, then back to HEAT to observe ignition trial"
+      ],
+      "likely_parts": [
+        {
+          "part": "Hot surface igniter (0130F00008)",
+          "part_cost_usd": [
+            30,
+            75
+          ]
+        },
+        {
+          "part": "Flame sensor rod",
+          "part_cost_usd": [
+            14,
+            35
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Goodman GMEC96/GMEC80 Control Board Status Codes"
+    },
+    {
+      "id": "seed-22",
+      "brand": "goodman",
+      "board_family": "PCBBF / GMEC96 Furnace Control",
+      "equipment_type": "furnace",
+      "code_display": "2 Flashes",
+      "code_slug": "2-flashes",
+      "meaning": "Pressure Switch Stuck Closed When Inducer Motor Is Off",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Power cycle furnace switch once for 30 seconds",
+        "Tap gently near pressure switch mount only if power is off; do not blow forcibly into diaphragm port"
+      ],
+      "likely_parts": [
+        {
+          "part": "Single/two-stage pressure switch",
+          "part_cost_usd": [
+            32,
+            80
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Goodman Gas Furnace Troubleshooting Matrix"
+    },
+    {
+      "id": "seed-23",
+      "brand": "goodman",
+      "board_family": "PCBBF / GMEC96 Furnace Control",
+      "equipment_type": "furnace",
+      "code_display": "3 Flashes",
+      "code_slug": "3-flashes",
+      "meaning": "Pressure Switch Failed to Close With Inducer Running",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Check outdoor PVC vent pipes for ice, leaves, or sagging traps holding water",
+        "Clear condensate drain trap inside lower furnace cabinet"
+      ],
+      "likely_parts": [
+        {
+          "part": "Condensate trap cleaning / pressure tubing",
+          "part_cost_usd": [
+            10,
+            25
+          ]
+        },
+        {
+          "part": "Pressure switch",
+          "part_cost_usd": [
+            32,
+            80
+          ]
+        }
+      ],
+      "safety_warning": "Never jumper pressure switch wires to force heat; exhaust blockage causes CO buildup.",
+      "oem_citation": "Goodman Condensing Furnace Service Manual \u2014 3-Flash Code"
+    },
+    {
+      "id": "seed-24",
+      "brand": "goodman",
+      "board_family": "PCBBF / GMEC96 Furnace Control",
+      "equipment_type": "furnace",
+      "code_display": "4 Flashes",
+      "code_slug": "4-flashes",
+      "meaning": "Open High-Temperature Limit Switch",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Replace clogged air filter immediately",
+        "Verify indoor blower fan actually spins up during cooling/fan-only mode"
+      ],
+      "likely_parts": [
+        {
+          "part": "Return air filter",
+          "part_cost_usd": [
+            12,
+            30
+          ]
+        },
+        {
+          "part": "Primary limit switch",
+          "part_cost_usd": [
+            20,
+            50
+          ]
+        },
+        {
+          "part": "Blower motor capacitor",
+          "part_cost_usd": [
+            15,
+            40
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Goodman Furnace Diagnostic Chart \u2014 4 Flashes"
+    },
+    {
+      "id": "seed-25",
+      "brand": "goodman",
+      "board_family": "PCBBF / GMEC96 Furnace Control",
+      "equipment_type": "furnace",
+      "code_display": "5 Flashes",
+      "code_slug": "5-flashes",
+      "meaning": "Flame Detected Out of Sequence (Gas Valve Open Fault)",
+      "severity": "critical_safety",
+      "safe_first_checks": [
+        "Close manual gas shutoff valve on pipe entering furnace immediately",
+        "Call a licensed gas heating technician before restoring gas"
+      ],
+      "likely_parts": [
+        {
+          "part": "White-Rodgers / Honeywell 24V gas valve",
+          "part_cost_usd": [
+            105,
+            220
+          ]
+        },
+        {
+          "part": "Furnace PCB",
+          "part_cost_usd": [
+            110,
+            240
+          ]
+        }
+      ],
+      "safety_warning": "CRITICAL SAFETY: Potential leaking gas valve seat. Keep manual gas valve shut until inspected.",
+      "oem_citation": "Goodman Safety Alert \u2014 5-Flash Flame Out of Sequence"
+    },
+    {
+      "id": "seed-26",
+      "brand": "goodman",
+      "board_family": "PCBBF / GMEC96 Furnace Control",
+      "equipment_type": "furnace",
+      "code_display": "6 Flashes",
+      "code_slug": "6-flashes",
+      "meaning": "Open Flame Rollout Switch (Manual Reset Tripped)",
+      "severity": "critical_safety",
+      "safe_first_checks": [
+        "Keep furnace off and inspect area around cabinet for scorching odor",
+        "Do not press manual reset button repeatedly"
+      ],
+      "likely_parts": [
+        {
+          "part": "Rollout limit switch",
+          "part_cost_usd": [
+            18,
+            45
+          ]
+        },
+        {
+          "part": "Heat exchanger & burner orifice inspection",
+          "part_cost_usd": [
+            0,
+            0
+          ]
+        }
+      ],
+      "safety_warning": "CRITICAL SAFETY: Rollout switches only trip when flames push outside the burner assembly, often from cracked heat exchangers or blocked flues.",
+      "oem_citation": "Goodman Gas Furnace Service Manual \u2014 Rollout Lockout"
+    },
+    {
+      "id": "seed-27",
+      "brand": "goodman",
+      "board_family": "PCBBF / GMEC96 Furnace Control",
+      "equipment_type": "furnace",
+      "code_display": "7 Flashes",
+      "code_slug": "7-flashes",
+      "meaning": "Low Flame Signal Sense (Microamp current marginal)",
+      "severity": "diy_safe",
+      "safe_first_checks": [
+        "Plan preventative cleaning of stainless flame sensor rod with fine steel wool or Scotch-Brite (power off)",
+        "Check green chassis ground wire tightness"
+      ],
+      "likely_parts": [
+        {
+          "part": "Flame sensor rod (0130F00010)",
+          "part_cost_usd": [
+            14,
+            35
+          ]
+        }
+      ],
+      "safety_warning": "Disconnect 120V power before removing access panels.",
+      "oem_citation": "Goodman Preventative Diagnostic \u2014 7 Flashes"
+    },
+    {
+      "id": "seed-28",
+      "brand": "goodman",
+      "board_family": "ComfortBridge / CoolCloud 7-Segment",
+      "equipment_type": "furnace",
+      "code_display": "E0",
+      "code_slug": "e0",
+      "meaning": "Control Board Non-Volatile Memory / Configuration Lockout",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Cycle breaker off for 2 minutes to reload board memory",
+        "Verify model plug / dip switches were not dislodged"
+      ],
+      "likely_parts": [
+        {
+          "part": "ComfortBridge control PCB",
+          "part_cost_usd": [
+            145,
+            310
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Goodman ComfortBridge 7-Segment Code Guide"
+    },
+    {
+      "id": "seed-29",
+      "brand": "goodman",
+      "board_family": "ComfortBridge / Condenser Diagnostics",
+      "equipment_type": "ac",
+      "code_display": "L1",
+      "code_slug": "l1",
+      "meaning": "Low Refrigerant Pressure Switch Trip",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Check insulated copper suction line outdoors for frost or ice buildup",
+        "Turn AC off and fan ON if indoor coil is frozen solid so it thaws before tech arrival"
+      ],
+      "likely_parts": [
+        {
+          "part": "Low-pressure switch / leak test & refrigerant recharge",
+          "part_cost_usd": [
+            30,
+            95
+          ]
+        }
+      ],
+      "safety_warning": "EPA Section 608 certification is required to handle or recharge HVAC refrigerants.",
+      "oem_citation": "Goodman Outdoor Condenser Alert Codes"
+    },
+    {
+      "id": "seed-30",
+      "brand": "goodman",
+      "board_family": "ComfortBridge / Condenser Diagnostics",
+      "equipment_type": "ac",
+      "code_display": "H1",
+      "code_slug": "h1",
+      "meaning": "High Refrigerant Head Pressure Cutout",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Shut off outdoor AC disconnect and rinse clogged condenser coil fins from inside out/top down gently",
+        "Confirm outdoor condenser fan blade spins when cooling starts"
+      ],
+      "likely_parts": [
+        {
+          "part": "Dual run capacitor (fan/compressor)",
+          "part_cost_usd": [
+            18,
+            45
+          ]
+        },
+        {
+          "part": "Condenser fan motor",
+          "part_cost_usd": [
+            115,
+            250
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Goodman Outdoor Condenser High-Pressure Protection"
+    },
+    {
+      "id": "seed-31",
+      "brand": "lennox",
+      "board_family": "SureLight / SLP98 / EL296",
+      "equipment_type": "furnace",
+      "code_display": "E110",
+      "code_slug": "e110",
+      "meaning": "Low AC Line Voltage or Reversed 120V Polarity",
+      "severity": "critical_safety",
+      "safe_first_checks": [
+        "Verify dedicated furnace breaker is fully seated and home voltage is not browning out",
+        "Check if recent electrical outlet/panel work reversed hot and neutral"
+      ],
+      "likely_parts": [
+        {
+          "part": "120V polarity/ground wiring correction",
+          "part_cost_usd": [
+            0,
+            60
+          ]
+        }
+      ],
+      "safety_warning": "120V electrical shock hazard \u2014 turn off main furnace breaker before opening junction box.",
+      "oem_citation": "Lennox SureLight Integrated Control Code Table"
+    },
+    {
+      "id": "seed-32",
+      "brand": "lennox",
+      "board_family": "SureLight / SLP98 / EL296",
+      "equipment_type": "furnace",
+      "code_display": "E201",
+      "code_slug": "e201",
+      "meaning": "Indoor Blower Motor Communication Lost (Variable-Speed ECM)",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Power down furnace breaker for 2 minutes to reset ECM motor module",
+        "Listen for humming or clicking at blower housing on restart"
+      ],
+      "likely_parts": [
+        {
+          "part": "ECM blower motor control module",
+          "part_cost_usd": [
+            190,
+            420
+          ]
+        },
+        {
+          "part": "Wiring harness check",
+          "part_cost_usd": [
+            20,
+            60
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Lennox EL296V / SLP98V Diagnostic Codes"
+    },
+    {
+      "id": "seed-33",
+      "brand": "lennox",
+      "board_family": "SureLight / SLP98 / EL296",
+      "equipment_type": "furnace",
+      "code_display": "E223",
+      "code_slug": "e223",
+      "meaning": "Low Pressure Switch Failed to Close",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Inspect concentric or twin PVC exhaust/intake pipes outdoors for snow drift or debris",
+        "Flush furnace condensate trap if water is backing up into collector box"
+      ],
+      "likely_parts": [
+        {
+          "part": "Low-fire pressure switch",
+          "part_cost_usd": [
+            45,
+            105
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Lennox Condensing Furnace Error Code E223"
+    },
+    {
+      "id": "seed-34",
+      "brand": "lennox",
+      "board_family": "SureLight / SLP98 / EL296",
+      "equipment_type": "furnace",
+      "code_display": "E225",
+      "code_slug": "e225",
+      "meaning": "High-Fire Pressure Switch Failed to Close on Second Stage",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Check outdoor vent termination screen (remove non-OEM bird mesh that freezes over in winter)",
+        "Check condensate drain slope for sags"
+      ],
+      "likely_parts": [
+        {
+          "part": "High-fire pressure switch",
+          "part_cost_usd": [
+            45,
+            110
+          ]
+        },
+        {
+          "part": "Two-stage inducer assembly",
+          "part_cost_usd": [
+            185,
+            390
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Lennox Two-Stage Furnace Diagnostics \u2014 E225"
+    },
+    {
+      "id": "seed-35",
+      "brand": "lennox",
+      "board_family": "SureLight / SLP98 / EL296",
+      "equipment_type": "furnace",
+      "code_display": "E240",
+      "code_slug": "e240",
+      "meaning": "Low Flame Current \u2014 Preventative Cleaning Alert",
+      "severity": "diy_safe",
+      "safe_first_checks": [
+        "Unit detected weak microamp flame signal; clean flame sensor rod before full E270 lockout",
+        "Ensure burner cabinet door seals properly"
+      ],
+      "likely_parts": [
+        {
+          "part": "Lennox flame sensor rod",
+          "part_cost_usd": [
+            18,
+            45
+          ]
+        }
+      ],
+      "safety_warning": "Turn off power and gas switch before servicing burner compartment.",
+      "oem_citation": "Lennox SureLight Display Code E240"
+    },
+    {
+      "id": "seed-36",
+      "brand": "lennox",
+      "board_family": "SureLight / SLP98 / EL296",
+      "equipment_type": "furnace",
+      "code_display": "E250",
+      "code_slug": "e250",
+      "meaning": "Primary Limit Switch Open (Cabinet Overheating)",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Replace 1-inch or 5-inch media air filter (check Lennox Healthy Climate box filter MERV rating)",
+        "Open closed room vents and remove rugs blocking floor returns"
+      ],
+      "likely_parts": [
+        {
+          "part": "Healthy Climate media filter",
+          "part_cost_usd": [
+            30,
+            65
+          ]
+        },
+        {
+          "part": "Primary limit switch",
+          "part_cost_usd": [
+            28,
+            70
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Lennox SureLight Display Code E250"
+    },
+    {
+      "id": "seed-37",
+      "brand": "lennox",
+      "board_family": "SureLight / SLP98 / EL296",
+      "equipment_type": "furnace",
+      "code_display": "E270",
+      "code_slug": "e270",
+      "meaning": "Flame Failed to Ignite \u2014 Ignition Lockout (Watchguard Mode)",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Confirm gas shutoff valve handle is parallel with gas pipe",
+        "Cycle thermostat heat off and on once to exit 60-minute Watchguard pause and watch igniter glow"
+      ],
+      "likely_parts": [
+        {
+          "part": "SureLight silicon nitride igniter",
+          "part_cost_usd": [
+            45,
+            105
+          ]
+        },
+        {
+          "part": "Flame sensor rod",
+          "part_cost_usd": [
+            18,
+            45
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Lennox Watchguard Lockout Code E270"
+    },
+    {
+      "id": "seed-38",
+      "brand": "lennox",
+      "board_family": "SureLight / SLP98 / EL296",
+      "equipment_type": "furnace",
+      "code_display": "E292",
+      "code_slug": "e292",
+      "meaning": "Indoor Blower Motor Unable to Start (Locked Rotor / Failed Module)",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Turn power off and check if debris (such as a sucked-in filter) jammed squirrel-cage blower wheel",
+        "Reset power once cleared"
+      ],
+      "likely_parts": [
+        {
+          "part": "Blower motor / ECM module",
+          "part_cost_usd": [
+            210,
+            480
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Lennox Blower Diagnostics \u2014 Code E292"
+    },
+    {
+      "id": "seed-39",
+      "brand": "lennox",
+      "board_family": "iComfort / Outdoor Inverter",
+      "equipment_type": "ac",
+      "code_display": "E411",
+      "code_slug": "e411",
+      "meaning": "Compressor Low-Pressure Strike Lockout",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Inspect indoor air filter and outdoor suction line for ice",
+        "Switch cooling off and fan ON to thaw frozen evaporator coil before service visit"
+      ],
+      "likely_parts": [
+        {
+          "part": "Low-pressure transducer / evaporator coil leak check",
+          "part_cost_usd": [
+            45,
+            120
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Lennox iComfort Communicating Condenser Alerts"
+    },
+    {
+      "id": "seed-40",
+      "brand": "lennox",
+      "board_family": "iComfort / Outdoor Inverter",
+      "equipment_type": "heat_pump",
+      "code_display": "E413",
+      "code_slug": "e413",
+      "meaning": "Outdoor High-Pressure Switch Open Lockout",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "In cooling mode: rinse dirty outdoor condenser coil gently with power off",
+        "In heating mode: replace clogged indoor return filter immediately (indoor coil acts as condenser in heat mode)"
+      ],
+      "likely_parts": [
+        {
+          "part": "Return filter / coil cleaning",
+          "part_cost_usd": [
+            15,
+            45
+          ]
+        },
+        {
+          "part": "High-pressure cutout switch",
+          "part_cost_usd": [
+            35,
+            85
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Lennox Heat Pump High-Pressure Fault E413"
+    },
+    {
+      "id": "seed-41",
+      "brand": "rheem",
+      "board_family": "EcoNet / R96V 7-Segment",
+      "equipment_type": "furnace",
+      "code_display": "10",
+      "code_slug": "code-10",
+      "meaning": "One-Hour Ignition Retry Lockout",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Verify gas meter and appliance shutoff valve are open",
+        "Reset thermostat call for heat and watch through sight glass for spark or hot-surface glow"
+      ],
+      "likely_parts": [
+        {
+          "part": "Direct spark or HSI igniter",
+          "part_cost_usd": [
+            35,
+            85
+          ]
+        },
+        {
+          "part": "Flame sensor rod (62-23543-01)",
+          "part_cost_usd": [
+            15,
+            38
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Rheem 90+ Gas Furnace 7-Segment Diagnostic Codes"
+    },
+    {
+      "id": "seed-42",
+      "brand": "rheem",
+      "board_family": "EcoNet / R96V 7-Segment",
+      "equipment_type": "furnace",
+      "code_display": "22",
+      "code_slug": "code-22",
+      "meaning": "Main High-Temperature Limit Open",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Install a fresh air filter and verify return air pathway is unobstructed",
+        "Confirm indoor blower motor operates at normal speed"
+      ],
+      "likely_parts": [
+        {
+          "part": "Return air filter",
+          "part_cost_usd": [
+            15,
+            35
+          ]
+        },
+        {
+          "part": "Main limit switch",
+          "part_cost_usd": [
+            25,
+            60
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Rheem Gas Furnace Service Manual \u2014 Code 22"
+    },
+    {
+      "id": "seed-43",
+      "brand": "rheem",
+      "board_family": "EcoNet / R96V 7-Segment",
+      "equipment_type": "furnace",
+      "code_display": "26",
+      "code_slug": "code-26",
+      "meaning": "Line and Neutral Reversed or Missing Earth Ground",
+      "severity": "critical_safety",
+      "safe_first_checks": [
+        "Turn off circuit breaker before inspecting furnace power switch wiring",
+        "If running on portable backup generator, verify neutral-ground bonding requirements"
+      ],
+      "likely_parts": [
+        {
+          "part": "120V polarity/ground correction",
+          "part_cost_usd": [
+            0,
+            50
+          ]
+        }
+      ],
+      "safety_warning": "High-voltage shock hazard \u2014 disconnect breaker before opening electrical box.",
+      "oem_citation": "Rheem Integrated Furnace Control \u2014 Code 26"
+    },
+    {
+      "id": "seed-44",
+      "brand": "rheem",
+      "board_family": "EcoNet / R96V 7-Segment",
+      "equipment_type": "furnace",
+      "code_display": "30",
+      "code_slug": "code-30",
+      "meaning": "Fuse Open on Integrated Furnace Control Board (24V Short)",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Turn off power switch before inspecting 3A purple automotive blade fuse on control board",
+        "Check thermostat wiring outside near condenser for bare copper touching metal"
+      ],
+      "likely_parts": [
+        {
+          "part": "3-Amp blade fuse",
+          "part_cost_usd": [
+            3,
+            10
+          ]
+        },
+        {
+          "part": "Contactor or thermostat wire repair",
+          "part_cost_usd": [
+            20,
+            60
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Rheem Control Board Low-Voltage Fuse Code 30"
+    },
+    {
+      "id": "seed-45",
+      "brand": "rheem",
+      "board_family": "EcoNet / R96V 7-Segment",
+      "equipment_type": "furnace",
+      "code_display": "45",
+      "code_slug": "code-45",
+      "meaning": "Low-Stage Pressure Switch Open With Inducer Running",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Clear outdoor PVC intake and exhaust elbows of snow, leaves, or insect nests",
+        "Empty and flush internal condensate trap"
+      ],
+      "likely_parts": [
+        {
+          "part": "Pressure switch assembly",
+          "part_cost_usd": [
+            38,
+            90
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Rheem Condensing Furnace Vent Code 45"
+    },
+    {
+      "id": "seed-46",
+      "brand": "rheem",
+      "board_family": "EcoNet / R96V 7-Segment",
+      "equipment_type": "furnace",
+      "code_display": "57",
+      "code_slug": "code-57",
+      "meaning": "High-Stage Pressure Switch Open With High-Fire Inducer On",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Inspect flue pipe length/sag where condensate water may pool and restrict high-fire airflow",
+        "Clean condensate drain line"
+      ],
+      "likely_parts": [
+        {
+          "part": "High-stage pressure switch",
+          "part_cost_usd": [
+            40,
+            95
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Rheem Two-Stage Furnace Diagnostics \u2014 Code 57"
+    },
+    {
+      "id": "seed-47",
+      "brand": "rheem",
+      "board_family": "EcoNet / R96V 7-Segment",
+      "equipment_type": "furnace",
+      "code_display": "59",
+      "code_slug": "code-59",
+      "meaning": "Water Sensed in Collector Box / Condensate Overflow Switch Open",
+      "severity": "diy_safe",
+      "safe_first_checks": [
+        "Turn off furnace switch and clear clogged clear vinyl condensate drain hose or PVC trap",
+        "Verify condensate pump (if installed on floor) is plugged in and float is not stuck"
+      ],
+      "likely_parts": [
+        {
+          "part": "Condensate pump replacement (if failed)",
+          "part_cost_usd": [
+            55,
+            95
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Rheem High-Efficiency Water Management \u2014 Code 59"
+    },
+    {
+      "id": "seed-48",
+      "brand": "rheem",
+      "board_family": "EcoNet / R96V 7-Segment",
+      "equipment_type": "furnace",
+      "code_display": "61",
+      "code_slug": "code-61",
+      "meaning": "Blower Motor Fault \u2014 No RPM Feedback From ECM Blower",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Power cycle furnace breaker for 90 seconds",
+        "Confirm blower wheel spins freely by hand ONLY with breaker locked off"
+      ],
+      "likely_parts": [
+        {
+          "part": "ECM blower motor / module",
+          "part_cost_usd": [
+            185,
+            410
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Rheem ECM Blower Diagnostic Code 61"
+    },
+    {
+      "id": "seed-49",
+      "brand": "rheem",
+      "board_family": "EcoNet / R96V 7-Segment",
+      "equipment_type": "furnace",
+      "code_display": "93",
+      "code_slug": "code-93",
+      "meaning": "Internal Control Board Microprocessor Fault",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Reset furnace breaker for 2 minutes to clear transient voltage glitch",
+        "If 93 returns immediately on power-up, board replacement is required"
+      ],
+      "likely_parts": [
+        {
+          "part": "Rheem integrated furnace control board",
+          "part_cost_usd": [
+            135,
+            295
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Rheem Control Hardware Lockout Code 93"
+    },
+    {
+      "id": "seed-50",
+      "brand": "rheem",
+      "board_family": "Classic / Prestige Heat Pump",
+      "equipment_type": "heat_pump",
+      "code_display": "dF",
+      "code_slug": "df",
+      "meaning": "Normal Defrost Mode Active (Not an Error Unless Stuck >15 Minutes)",
+      "severity": "diy_safe",
+      "safe_first_checks": [
+        "Wait 10\u201315 minutes: steam rising from outdoor heat pump and temporary outdoor fan stop are normal during winter defrost",
+        "Only request service if unit remains iced solid in dF past 20 minutes"
+      ],
+      "likely_parts": [
+        {
+          "part": "Defrost sensor / control board (only if stuck)",
+          "part_cost_usd": [
+            35,
+            165
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "Rheem Heat Pump Demand Defrost Control Guide"
+    },
+    {
+      "id": "seed-51",
+      "brand": "york",
+      "board_family": "Affinity / TM9V Red LED Control",
+      "equipment_type": "furnace",
+      "code_display": "2 Red Flashes",
+      "code_slug": "2-red-flashes",
+      "meaning": "Pressure Switch Stuck Closed With Inducer Off",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Cycle furnace service power switch off for 60 seconds",
+        "Ensure pressure tubing is not kinked or filled with condensate"
+      ],
+      "likely_parts": [
+        {
+          "part": "York pressure switch",
+          "part_cost_usd": [
+            34,
+            85
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "York TM9V / Affinity Gas Furnace LED Diagnostic Table"
+    },
+    {
+      "id": "seed-52",
+      "brand": "york",
+      "board_family": "Affinity / TM9V Red LED Control",
+      "equipment_type": "furnace",
+      "code_display": "3 Red Flashes",
+      "code_slug": "3-red-flashes",
+      "meaning": "Low-Stage Pressure Switch Failed to Close",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Inspect outdoor PVC intake and exhaust pipes for snow, leaves, or ice",
+        "Flush internal condensate drain trap"
+      ],
+      "likely_parts": [
+        {
+          "part": "Pressure switch / silicone hose",
+          "part_cost_usd": [
+            34,
+            85
+          ]
+        },
+        {
+          "part": "Combustion inducer blower",
+          "part_cost_usd": [
+            155,
+            330
+          ]
+        }
+      ],
+      "safety_warning": "Never bypass pressure switches; blocked flue exhaust creates carbon monoxide hazards.",
+      "oem_citation": "York Condensing Furnace Service Guide \u2014 3 Red Flashes"
+    },
+    {
+      "id": "seed-53",
+      "brand": "york",
+      "board_family": "Affinity / TM9V Red LED Control",
+      "equipment_type": "furnace",
+      "code_display": "4 Red Flashes",
+      "code_slug": "4-red-flashes",
+      "meaning": "High-Temperature Limit Switch Open",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Replace clogged return air filter immediately",
+        "Open all supply registers and ensure return grilles are unobstructed"
+      ],
+      "likely_parts": [
+        {
+          "part": "Pleated return filter",
+          "part_cost_usd": [
+            14,
+            32
+          ]
+        },
+        {
+          "part": "Main limit switch",
+          "part_cost_usd": [
+            22,
+            58
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "York Gas Furnace Diagnostic Chart \u2014 4 Red Flashes"
+    },
+    {
+      "id": "seed-54",
+      "brand": "york",
+      "board_family": "Affinity / TM9V Red LED Control",
+      "equipment_type": "furnace",
+      "code_display": "5 Red Flashes",
+      "code_slug": "5-red-flashes",
+      "meaning": "Flame Sensed With Gas Valve De-Energized",
+      "severity": "critical_safety",
+      "safe_first_checks": [
+        "Turn manual gas shutoff valve OFF immediately",
+        "Allow indoor blower to run and contact a licensed gas technician"
+      ],
+      "likely_parts": [
+        {
+          "part": "24V redundant gas valve",
+          "part_cost_usd": [
+            115,
+            240
+          ]
+        },
+        {
+          "part": "Integrated furnace control PCB",
+          "part_cost_usd": [
+            135,
+            290
+          ]
+        }
+      ],
+      "safety_warning": "CRITICAL SAFETY: Potential leaking gas valve seat. Keep gas shutoff closed until tested.",
+      "oem_citation": "York Furnace Safety Lockout \u2014 5 Red Flashes"
+    },
+    {
+      "id": "seed-55",
+      "brand": "york",
+      "board_family": "Affinity / TM9V Red LED Control",
+      "equipment_type": "furnace",
+      "code_display": "6 Red Flashes",
+      "code_slug": "6-red-flashes",
+      "meaning": "Flame Rollout Switch Open (Manual Reset Tripped)",
+      "severity": "critical_safety",
+      "safe_first_checks": [
+        "Shut off heating call at thermostat immediately",
+        "Do not reset rollout switch without combustion and heat-exchanger inspection"
+      ],
+      "likely_parts": [
+        {
+          "part": "Manual-reset rollout limit switch",
+          "part_cost_usd": [
+            18,
+            45
+          ]
+        }
+      ],
+      "safety_warning": "CRITICAL SAFETY: Rollout trip indicates burner flame escaped combustion box.",
+      "oem_citation": "York Gas Furnace Service Manual \u2014 6 Red Flashes"
+    },
+    {
+      "id": "seed-56",
+      "brand": "york",
+      "board_family": "Affinity / TM9V Red LED Control",
+      "equipment_type": "furnace",
+      "code_display": "7 Red Flashes",
+      "code_slug": "7-red-flashes",
+      "meaning": "Ignition Lockout After 3 Failed Trials for Flame",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Confirm main gas valve is open",
+        "Observe through sight glass whether hot surface igniter glows bright orange"
+      ],
+      "likely_parts": [
+        {
+          "part": "Hot surface igniter",
+          "part_cost_usd": [
+            35,
+            80
+          ]
+        },
+        {
+          "part": "Flame sensor rod",
+          "part_cost_usd": [
+            15,
+            38
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "York Ignition Lockout Bulletin \u2014 7 Red Flashes"
+    },
+    {
+      "id": "seed-57",
+      "brand": "york",
+      "board_family": "Affinity / TM9V Red LED Control",
+      "equipment_type": "furnace",
+      "code_display": "8 Red Flashes",
+      "code_slug": "8-red-flashes",
+      "meaning": "Ignition Lockout Due to Repeated Flame Loss During Run",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "Check exterior intake/exhaust wind recirculation or snow blockage",
+        "Schedule flame sensor cleaning and gas pressure check"
+      ],
+      "likely_parts": [
+        {
+          "part": "Flame sensor rod",
+          "part_cost_usd": [
+            15,
+            38
+          ]
+        },
+        {
+          "part": "Condensate trap flush",
+          "part_cost_usd": [
+            0,
+            25
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "York TM9V Diagnostic Table \u2014 8 Red Flashes"
+    },
+    {
+      "id": "seed-58",
+      "brand": "york",
+      "board_family": "Affinity / TM9V Red LED Control",
+      "equipment_type": "furnace",
+      "code_display": "10 Red Flashes",
+      "code_slug": "10-red-flashes",
+      "meaning": "115VAC Line Polarity Reversed or Ground Fault",
+      "severity": "critical_safety",
+      "safe_first_checks": [
+        "Turn off furnace breaker before inspecting electrical junction box",
+        "Verify hot/neutral polarity if recent electrical work was performed"
+      ],
+      "likely_parts": [
+        {
+          "part": "Line polarity & ground bond repair",
+          "part_cost_usd": [
+            0,
+            50
+          ]
+        }
+      ],
+      "safety_warning": "120V electrical shock hazard \u2014 turn off breaker before opening junction box.",
+      "oem_citation": "York Furnace Wiring Diagnostics \u2014 10 Red Flashes"
+    },
+    {
+      "id": "seed-59",
+      "brand": "york",
+      "board_family": "Affinity / Amber LED Status",
+      "equipment_type": "furnace",
+      "code_display": "4 Amber Flashes",
+      "code_slug": "4-amber-flashes",
+      "meaning": "Weak Flame Current Warning (Marginal Microamp Signal)",
+      "severity": "diy_safe",
+      "safe_first_checks": [
+        "Furnace still runs, signaling dirty flame rod; clean stainless flame sensor rod with power off before hard lockout occurs",
+        "Check burner ground connection"
+      ],
+      "likely_parts": [
+        {
+          "part": "Flame sensor rod",
+          "part_cost_usd": [
+            15,
+            38
+          ]
+        }
+      ],
+      "safety_warning": "Disconnect 120V power and let burners cool before opening access panel.",
+      "oem_citation": "York Preventative Maintenance Alert \u2014 4 Amber Flashes"
+    },
+    {
+      "id": "seed-60",
+      "brand": "york",
+      "board_family": "YZV / HMCG2 Condenser Control",
+      "equipment_type": "heat_pump",
+      "code_display": "2 Green + 3 Red",
+      "code_slug": "2-green-3-red",
+      "meaning": "High-Pressure Switch Lockout on Outdoor Heat Pump",
+      "severity": "pro_recommended",
+      "safe_first_checks": [
+        "In summer: turn disconnect off and rinse dirty outdoor coil fins gently",
+        "In winter: replace clogged indoor return air filter immediately"
+      ],
+      "likely_parts": [
+        {
+          "part": "High-pressure cutout switch",
+          "part_cost_usd": [
+            32,
+            80
+          ]
+        },
+        {
+          "part": "Outdoor fan capacitor",
+          "part_cost_usd": [
+            18,
+            45
+          ]
+        }
+      ],
+      "safety_warning": null,
+      "oem_citation": "York Residential Heat Pump Control Fault Matrix"
+    }
+  ],
+  "city_cost_benchmarks": [
+    {
+      "id": 1,
+      "state_slug": "arizona",
+      "city_slug": "phoenix",
+      "city_display": "Phoenix",
+      "state_display": "AZ",
+      "zip_prefixes": [
+        "850",
+        "852",
+        "853"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 7800,
+      "range_high_usd": 14800,
+      "key_price_drivers": [
+        "Extreme 110\u00b0F+ design temps often require 4\u20135 ton variable-speed or 2-stage condensers",
+        "Roof-mounted package units require crane rental ($350\u2013$700)",
+        "SRP and APS utility rebates vary by SEER2/EER2 tier"
+      ]
+    },
+    {
+      "id": 2,
+      "state_slug": "arizona",
+      "city_slug": "scottsdale",
+      "city_display": "Scottsdale",
+      "state_display": "AZ",
+      "zip_prefixes": [
+        "852"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 8400,
+      "range_high_usd": 16200,
+      "key_price_drivers": [
+        "Larger single-story footprints frequently run dual-system splits",
+        "HOA sound limits and crane access add labor margin",
+        "Attic air-handler swaps in summer peak command premium labor rates"
+      ]
+    },
+    {
+      "id": 3,
+      "state_slug": "arizona",
+      "city_slug": "mesa",
+      "city_display": "Mesa",
+      "state_display": "AZ",
+      "zip_prefixes": [
+        "852"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 7500,
+      "range_high_usd": 14200,
+      "key_price_drivers": [
+        "High share of rooftop package heat pumps and split 4-ton systems",
+        "SRP Cool Cash rebate tiers require AHRI-matched condenser and coil SKUs"
+      ]
+    },
+    {
+      "id": 4,
+      "state_slug": "arizona",
+      "city_slug": "chandler",
+      "city_display": "Chandler",
+      "state_display": "AZ",
+      "zip_prefixes": [
+        "852"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 7900,
+      "range_high_usd": 14900,
+      "key_price_drivers": [
+        "Two-story 2000s homes commonly run dual split zones",
+        "Transition to A2L R-454B/R-32 equipment adds factory leak-detection board requirements"
+      ]
+    },
+    {
+      "id": 5,
+      "state_slug": "arizona",
+      "city_slug": "tucson",
+      "city_display": "Tucson",
+      "state_display": "AZ",
+      "zip_prefixes": [
+        "856",
+        "857"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 7600,
+      "range_high_usd": 14200,
+      "key_price_drivers": [
+        "High cooling load paired with mild desert winter nights makes high-SEER2 heat pumps popular",
+        "TEP rebate eligibility requires AHRI-matched equipment",
+        "Evaporative-to-refrigerated AC conversions require full duct sizing"
+      ]
+    },
+    {
+      "id": 6,
+      "state_slug": "idaho",
+      "city_slug": "boise",
+      "city_display": "Boise",
+      "state_display": "ID",
+      "zip_prefixes": [
+        "836",
+        "837"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 8200,
+      "range_high_usd": 15400,
+      "key_price_drivers": [
+        "Cold-climate dual-fuel setups (heat pump + gas furnace backup) add coil/control complexity",
+        "Rapid Treasure Valley housing growth keeps licensed HVAC labor tight",
+        "Idaho Power incentives depend on HSPF2 efficiency verification"
+      ]
+    },
+    {
+      "id": 7,
+      "state_slug": "idaho",
+      "city_slug": "boise",
+      "city_display": "Boise",
+      "state_display": "ID",
+      "zip_prefixes": [
+        "836",
+        "837"
+      ],
+      "service_type": "furnace-replacement",
+      "range_low_usd": 4600,
+      "range_high_usd": 8600,
+      "key_price_drivers": [
+        "96% AFUE condensing gas furnaces require PVC side-wall venting and freeze-protected condensate drains",
+        "City mechanical permit and combustion test typically add $250\u2013$500"
+      ]
+    },
+    {
+      "id": 8,
+      "state_slug": "idaho",
+      "city_slug": "meridian",
+      "city_display": "Meridian",
+      "state_display": "ID",
+      "zip_prefixes": [
+        "836"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 6200,
+      "range_high_usd": 11800,
+      "key_price_drivers": [
+        "Builder-grade 15-year-old systems hitting end-of-life across 2005\u20132012 subdivisions",
+        "A2L refrigerant (R-454B / R-32) equipment transitions require matched indoor coils and leak sensors"
+      ]
+    },
+    {
+      "id": 9,
+      "state_slug": "idaho",
+      "city_slug": "nampa",
+      "city_display": "Nampa",
+      "state_display": "ID",
+      "zip_prefixes": [
+        "836"
+      ],
+      "service_type": "furnace-replacement",
+      "range_low_usd": 4400,
+      "range_high_usd": 8300,
+      "key_price_drivers": [
+        "High demand for 95%\u201396% AFUE two-stage gas furnace upgrades across Canyon County",
+        "Crawlspace horizontal furnace installations add confined-space labor time"
+      ]
+    },
+    {
+      "id": 10,
+      "state_slug": "colorado",
+      "city_slug": "colorado-springs",
+      "city_display": "Colorado Springs",
+      "state_display": "CO",
+      "zip_prefixes": [
+        "808",
+        "809"
+      ],
+      "service_type": "furnace-replacement",
+      "range_low_usd": 4900,
+      "range_high_usd": 9400,
+      "key_price_drivers": [
+        "High-altitude derating (~6,035 ft elevation) requires proper gas manifold pressure and pressure-switch calibration",
+        "Pikes Peak Regional Building Department strictly inspects flue venting and combustion air"
+      ]
+    },
+    {
+      "id": 11,
+      "state_slug": "colorado",
+      "city_slug": "colorado-springs",
+      "city_display": "Colorado Springs",
+      "state_display": "CO",
+      "zip_prefixes": [
+        "808",
+        "809"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 6400,
+      "range_high_usd": 12200,
+      "key_price_drivers": [
+        "Many older homes add first-time central AC, requiring 240V subpanel circuit and new evaporator plenum",
+        "Hail guards and coil clearance matter along the Front Range"
+      ]
+    },
+    {
+      "id": 12,
+      "state_slug": "colorado",
+      "city_slug": "denver",
+      "city_display": "Denver",
+      "state_display": "CO",
+      "zip_prefixes": [
+        "800",
+        "801",
+        "802"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 9800,
+      "range_high_usd": 18500,
+      "key_price_drivers": [
+        "Cold-climate inverter heat pumps rated to -5\u00b0F/-15\u00b0F carry higher equipment costs",
+        "Xcel Energy and Colorado state heat-pump incentives have strict cold-climate AHRI list rules",
+        "200-amp electrical panel upgrades add $2,200\u2013$4,500 if capacity is maxed"
+      ]
+    },
+    {
+      "id": 13,
+      "state_slug": "colorado",
+      "city_slug": "aurora",
+      "city_display": "Aurora",
+      "state_display": "CO",
+      "zip_prefixes": [
+        "800"
+      ],
+      "service_type": "furnace-replacement",
+      "range_low_usd": 4800,
+      "range_high_usd": 9300,
+      "key_price_drivers": [
+        "High-altitude combustion tuning and municipal permit inspection required",
+        "Basement upflow swaps cost less than tight attic horizontal installations"
+      ]
+    },
+    {
+      "id": 14,
+      "state_slug": "colorado",
+      "city_slug": "fort-collins",
+      "city_display": "Fort Collins",
+      "state_display": "CO",
+      "zip_prefixes": [
+        "805"
+      ],
+      "service_type": "furnace-replacement",
+      "range_low_usd": 4800,
+      "range_high_usd": 9200,
+      "key_price_drivers": [
+        "High-altitude high-efficiency 96%+ AFUE swaps dominate replacements",
+        "Fort Collins Utilities efficiency programs require Manual J load documentation"
+      ]
+    },
+    {
+      "id": 15,
+      "state_slug": "utah",
+      "city_slug": "salt-lake-city",
+      "city_display": "Salt Lake City",
+      "state_display": "UT",
+      "zip_prefixes": [
+        "840",
+        "841"
+      ],
+      "service_type": "furnace-replacement",
+      "range_low_usd": 4700,
+      "range_high_usd": 9100,
+      "key_price_drivers": [
+        "Ultra-Low NOx furnace mandates in Utah air-quality basins increase base equipment cost over standard furnaces",
+        "5,000+ ft elevation combustion tuning required"
+      ]
+    },
+    {
+      "id": 16,
+      "state_slug": "utah",
+      "city_slug": "salt-lake-city",
+      "city_display": "Salt Lake City",
+      "state_display": "UT",
+      "zip_prefixes": [
+        "840",
+        "841"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 8800,
+      "range_high_usd": 16400,
+      "key_price_drivers": [
+        "Dual-fuel heat pump + Ultra-Low NOx furnace pairings balance winter inversion rules and sub-freezing nights",
+        "Rocky Mountain Power Wattsmart rebates require approved contractor submission"
+      ]
+    },
+    {
+      "id": 17,
+      "state_slug": "utah",
+      "city_slug": "provo",
+      "city_display": "Provo",
+      "state_display": "UT",
+      "zip_prefixes": [
+        "846"
+      ],
+      "service_type": "furnace-replacement",
+      "range_low_usd": 4600,
+      "range_high_usd": 8900,
+      "key_price_drivers": [
+        "Utah County winter heating demand and Ultra-Low NOx equipment rules shape baseline quotes",
+        "Two-stage ECM blower upgrades improve multi-level basement temperature balance"
+      ]
+    },
+    {
+      "id": 18,
+      "state_slug": "nevada",
+      "city_slug": "las-vegas",
+      "city_display": "Las Vegas",
+      "state_display": "NV",
+      "zip_prefixes": [
+        "889",
+        "890",
+        "891"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 7600,
+      "range_high_usd": 14900,
+      "key_price_drivers": [
+        "Extreme desert cooling duty cycles push buyers toward 2-stage and variable-capacity systems",
+        "Tight attic workspaces or rooftop crane lifts drive summer emergency markups"
+      ]
+    },
+    {
+      "id": 19,
+      "state_slug": "texas",
+      "city_slug": "austin",
+      "city_display": "Austin",
+      "state_display": "TX",
+      "zip_prefixes": [
+        "786",
+        "787"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 7200,
+      "range_high_usd": 13900,
+      "key_price_drivers": [
+        "High latent humidity load makes proper Manual J sizing critical (oversized units short-cycle and leave indoor air clammy)",
+        "Austin Energy rebates require pre/post duct leakage and static pressure checks"
+      ]
+    },
+    {
+      "id": 20,
+      "state_slug": "florida",
+      "city_slug": "tampa",
+      "city_display": "Tampa",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "335",
+        "336"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 6900,
+      "range_high_usd": 13400,
+      "key_price_drivers": [
+        "Coastal corrosion protection, hurricane tie-down pad anchoring, and float-switch condensate protection required by Florida Building Code",
+        "Straight-cool vs. heat pump pricing sits within ~$400\u2013$800"
+      ]
+    }
+  ]
+}

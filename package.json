@@ -1,0 +1,37 @@
+{
+  "name": "hvaccodecheck",
+  "version": "1.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "build:docker": "DOCKER_BUILD=1 next build",
+    "build:cf": "CF_WORKERS_BUILD=1 npx @opennextjs/cloudflare build",
+    "preview:cf": "npm run build:cf && npx @opennextjs/cloudflare preview",
+    "deploy:cf": "./scripts/deploy_cloudflare_free.sh",
+    "deploy:fly": "./scripts/deploy_fly_free.sh",
+    "verify": "./scripts/verify_deployment.sh",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "@google/genai": "^1.30.0",
+    "@opennextjs/cloudflare": "^1.20.3",
+    "@supabase/supabase-js": "^2.49.1",
+    "next": "^15.2.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "stripe": "^17.7.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "autoprefixer": "^10.4.21",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.8.2",
+    "wrangler": "^4.14.0"
+  }
+}

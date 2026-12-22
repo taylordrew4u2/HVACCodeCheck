@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /quote-check/report/
+Disallow: /api/
+
+Sitemap: https://hvaccodecheck.com/sitemap.xml

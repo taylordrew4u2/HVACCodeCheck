@@ -1,0 +1,31 @@
+name: Supabase health and public catalog backup
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 9 * * 1,4"
+permissions:
+  contents: read
+jobs:
+  backup:
+    if: ${{ vars.ENABLE_HVAC_BACKUP == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check database and back up public catalog
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          mkdir backup_snapshot
+          for table in fault_codes city_cost_benchmarks; do
+            curl -fsS "${SUPABASE_URL}/rest/v1/${table}?select=*" -H "apikey: $ANON_KEY" > "backup_snapshot/$table.json"
+            jq -e 'type == "array" and length > 0' "backup_snapshot/$table.json"
+          done
+          curl -fsS -H "x-cron-secret: $CRON_SECRET" 'https://hvaccodecheck.com/api/health?cleanup=1' | jq -e '.dbConnected == true'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalog-${{ github.run_number }}
+          path: backup_snapshot/
+          retention-days: 30
