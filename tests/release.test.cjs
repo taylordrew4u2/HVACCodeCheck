@@ -4,6 +4,7 @@
 // built, uploaded or fetched. The fake build calls OpenNext's own env compiler.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
+const { createHmac } = require("node:crypto");
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -20,6 +21,11 @@ const PRIVATE = {
   GEMINI_API_KEY: "synthetic-gemini-0123456789abcdef",
   CALL_POSTBACK_SECRET: "synthetic-postback-0123456789abcdef",
 };
+const STRIPE_ACCOUNT = "acct_SyntheticPhase2";
+const STRIPE_WEBHOOK_SECRET = "whsec_synthetic_0123456789abcdef";
+const STRIPE_TEST_KEY = "sk_test_synthetic_0123456789abcdef";
+const stripePin = (kind, secret, account = STRIPE_ACCOUNT, mode = "test") =>
+  createHmac("sha256", secret).update(`hvac-stripe-v1:${kind}:${account}:${mode}`).digest("hex");
 
 const logLine = name => `#!/usr/bin/env bash\necho "${name} $*" >> "$FIXTURE/calls.log"\n`;
 const stubs = {
@@ -90,7 +96,7 @@ function fixture(t, { settings = {}, flyToml } = {}) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text, { mode });
   };
-  for (const name of ["deploy_cloudflare_free.sh", "deploy_fly_free.sh", "release_env.mjs"]) {
+  for (const name of ["deploy_cloudflare_free.sh", "deploy_fly_free.sh", "release_env.mjs", "enroll_stripe_pins.mjs"]) {
     const source = path.join(repo, "scripts", name);
     // Keep each script's real mode: npm runs ./scripts/<name> directly, so it must be executable.
     if (fs.existsSync(source)) write("scripts/" + name, fs.readFileSync(source, "utf8"), fs.statSync(source).mode & 0o777);
@@ -143,6 +149,13 @@ test("cloudflare deploy sends three runtime secrets and keeps private settings o
   assert.equal(result.calls.at(-1), "verify https://hvaccodecheck.com");
 });
 
+test("cloudflare deploy ignores default STRIPE_AUDIT_PRICE_CENTS=1500 when Stripe is otherwise unconfigured", t => {
+  const root = fixture(t, { settings: { STRIPE_AUDIT_PRICE_CENTS: "1500" } });
+  const result = cloudflare(root);
+  assert.equal(result.status, 0, result.output);
+  assert.deepEqual(JSON.parse(read(root, "sent-secrets.json")), RUNTIME);
+});
+
 test("cloudflare deploy forwards typed report runtime secrets when ENABLE_TYPED_REPORTS=true while keeping service key out of bundle", t => {
   const root = fixture(t, { settings: { ENABLE_TYPED_REPORTS: "true" } });
   const result = cloudflare(root);
@@ -158,7 +171,7 @@ test("cloudflare deploy forwards typed report runtime secrets when ENABLE_TYPED_
 });
 
 test("cloudflare deploy refuses ENABLE_TYPED_REPORTS when non-boolean or missing service role key", t => {
-  for (const bad of ["1", "TRUE", "false"]) {
+  for (const bad of ["1", "TRUE", "yes"]) {
     const res = cloudflare(fixture(t, { settings: { ENABLE_TYPED_REPORTS: bad } }));
     assert.notEqual(res.status, 0, bad);
     assert.match(res.output, /ENABLE_TYPED_REPORTS/);
@@ -166,6 +179,157 @@ test("cloudflare deploy refuses ENABLE_TYPED_REPORTS when non-boolean or missing
   const missingKey = cloudflare(fixture(t, { settings: { ENABLE_TYPED_REPORTS: "true", SUPABASE_SERVICE_ROLE_KEY: "" } }));
   assert.notEqual(missingKey.status, 0);
   assert.match(missingKey.output, /SUPABASE_SERVICE_ROLE_KEY/);
+});
+
+test("cloudflare deploy supports Stripe webhook-only mode (ENABLE_STRIPE_PAYMENTS off) and seals secrets", t => {
+  const webhookPin = stripePin("webhook", STRIPE_WEBHOOK_SECRET);
+  const root = fixture(t, {
+    settings: {
+      ENABLE_TYPED_REPORTS: "true",
+      STRIPE_EXPECTED_ACCOUNT_ID: STRIPE_ACCOUNT,
+      STRIPE_EXPECTED_MODE: "test",
+      STRIPE_WEBHOOK_SECRET,
+      STRIPE_WEBHOOK_PIN: webhookPin,
+    },
+  });
+  const result = cloudflare(root);
+  assert.equal(result.status, 0, result.output);
+  assert.deepEqual(JSON.parse(read(root, "sent-secrets.json")), {
+    ...RUNTIME,
+    ENABLE_TYPED_REPORTS: "true",
+    SUPABASE_SERVICE_ROLE_KEY: PRIVATE.SUPABASE_SERVICE_ROLE_KEY,
+    ENABLE_STRIPE_PAYMENTS: "false",
+    STRIPE_EXPECTED_ACCOUNT_ID: STRIPE_ACCOUNT,
+    STRIPE_EXPECTED_MODE: "test",
+    STRIPE_WEBHOOK_SECRET,
+    STRIPE_WEBHOOK_PIN: webhookPin,
+  });
+  const uploaded = read(root, "uploaded-env.mjs");
+  assert.ok(!uploaded.includes(STRIPE_WEBHOOK_SECRET), "webhook secret leaked into bundle");
+  assert.ok(!uploaded.includes(webhookPin), "webhook pin leaked into bundle");
+});
+
+test("cloudflare deploy supports full Stripe sales mode and refuses invalid pins or mode-mismatched API keys", t => {
+  const webhookPin = stripePin("webhook", STRIPE_WEBHOOK_SECRET);
+  const apiPin = stripePin("api", STRIPE_TEST_KEY);
+  const validRoot = fixture(t, {
+    settings: {
+      ENABLE_TYPED_REPORTS: "true",
+      ENABLE_STRIPE_PAYMENTS: "true",
+      STRIPE_EXPECTED_ACCOUNT_ID: STRIPE_ACCOUNT,
+      STRIPE_EXPECTED_MODE: "test",
+      STRIPE_WEBHOOK_SECRET,
+      STRIPE_WEBHOOK_PIN: webhookPin,
+      STRIPE_SECRET_KEY: STRIPE_TEST_KEY,
+      STRIPE_API_PIN: apiPin,
+      STRIPE_AUDIT_PRICE_CENTS: "1500",
+    },
+  });
+  const ok = cloudflare(validRoot);
+  assert.equal(ok.status, 0, ok.output);
+  assert.deepEqual(JSON.parse(read(validRoot, "sent-secrets.json")), {
+    ...RUNTIME,
+    ENABLE_TYPED_REPORTS: "true",
+    SUPABASE_SERVICE_ROLE_KEY: PRIVATE.SUPABASE_SERVICE_ROLE_KEY,
+    ENABLE_STRIPE_PAYMENTS: "true",
+    STRIPE_EXPECTED_ACCOUNT_ID: STRIPE_ACCOUNT,
+    STRIPE_EXPECTED_MODE: "test",
+    STRIPE_WEBHOOK_SECRET,
+    STRIPE_WEBHOOK_PIN: webhookPin,
+    STRIPE_SECRET_KEY: STRIPE_TEST_KEY,
+    STRIPE_API_PIN: apiPin,
+    STRIPE_AUDIT_PRICE_CENTS: "1500",
+  });
+  const uploaded = read(validRoot, "uploaded-env.mjs");
+  for (const val of [STRIPE_WEBHOOK_SECRET, webhookPin, STRIPE_TEST_KEY, apiPin]) {
+    assert.ok(!uploaded.includes(val), "Stripe credential leaked into bundle");
+  }
+
+  // Wrong webhook pin rejected before build without printing secret
+  const badPin = cloudflare(fixture(t, {
+    settings: {
+      STRIPE_EXPECTED_ACCOUNT_ID: STRIPE_ACCOUNT,
+      STRIPE_EXPECTED_MODE: "test",
+      STRIPE_WEBHOOK_SECRET,
+      STRIPE_WEBHOOK_PIN: "0".repeat(64),
+    },
+  }));
+  assert.notEqual(badPin.status, 0);
+  assert.match(badPin.output, /STRIPE_WEBHOOK_PIN/);
+  assert.ok(!badPin.output.includes(STRIPE_WEBHOOK_SECRET));
+
+  // sk_live_ key with STRIPE_EXPECTED_MODE=test rejected
+  const liveKey = "sk_live_synthetic_0123456789abcdef";
+  const badMode = cloudflare(fixture(t, {
+    settings: {
+      ENABLE_STRIPE_PAYMENTS: "true",
+      STRIPE_EXPECTED_ACCOUNT_ID: STRIPE_ACCOUNT,
+      STRIPE_EXPECTED_MODE: "test",
+      STRIPE_WEBHOOK_SECRET,
+      STRIPE_WEBHOOK_PIN: webhookPin,
+      STRIPE_SECRET_KEY: liveKey,
+      STRIPE_API_PIN: stripePin("api", liveKey, STRIPE_ACCOUNT, "test"),
+    },
+  }));
+  assert.notEqual(badMode.status, 0);
+  assert.match(badMode.output, /STRIPE_SECRET_KEY/);
+  assert.ok(!badMode.output.includes(liveKey));
+});
+
+test("enroll_stripe_pins.mjs computes exact HMAC pins and writes them to .env.local without printing secrets", t => {
+  const root = fixture(t, {
+    settings: {
+      STRIPE_EXPECTED_ACCOUNT_ID: STRIPE_ACCOUNT,
+      STRIPE_EXPECTED_MODE: "test",
+      STRIPE_WEBHOOK_SECRET,
+      STRIPE_SECRET_KEY: STRIPE_TEST_KEY,
+    },
+  });
+  const enroll = spawnSync(process.execPath, [path.join(root, "scripts", "enroll_stripe_pins.mjs"), "--write"], {
+    cwd: root, encoding: "utf8",
+  });
+  assert.equal(enroll.status, 0, enroll.stderr);
+  assert.ok(!enroll.stdout.includes(STRIPE_WEBHOOK_SECRET));
+  assert.ok(!enroll.stdout.includes(STRIPE_TEST_KEY));
+  const envAfter = read(root, ".env.local");
+  assert.ok(envAfter.includes(`STRIPE_WEBHOOK_PIN=${stripePin("webhook", STRIPE_WEBHOOK_SECRET)}`));
+  assert.ok(envAfter.includes(`STRIPE_API_PIN=${stripePin("api", STRIPE_TEST_KEY)}`));
+});
+
+test("cloudflare deploy supports Marketcall when ENABLE_MARKETCALL=true and rejects placeholder fallback phone", t => {
+  const validMc = fixture(t, {
+    settings: {
+      ENABLE_MARKETCALL: "true",
+      NEXT_PUBLIC_MC_SITE_ID: "4123",
+      NEXT_PUBLIC_MC_CAMPAIGN_ID: "9876",
+      NEXT_PUBLIC_FALLBACK_PHONE: "+18445550142",
+      NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY: "(844) 555-0142",
+    },
+  });
+  const ok = cloudflare(validMc);
+  assert.equal(ok.status, 0, ok.output);
+  const sent = JSON.parse(read(validMc, "sent-secrets.json"));
+  assert.equal(sent.ENABLE_MARKETCALL, "true");
+  assert.equal(sent.NEXT_PUBLIC_MC_SITE_ID, "4123");
+  assert.equal(sent.NEXT_PUBLIC_MC_CAMPAIGN_ID, "9876");
+  assert.equal(sent.CALL_POSTBACK_SECRET, PRIVATE.CALL_POSTBACK_SECRET);
+  assert.equal(sent.SUPABASE_SERVICE_ROLE_KEY, PRIVATE.SUPABASE_SERVICE_ROLE_KEY);
+  const uploaded = read(validMc, "uploaded-env.mjs");
+  assert.ok(uploaded.includes('"NEXT_PUBLIC_MC_SITE_ID":"4123"'), "Marketcall site ID kept in bundle when enabled");
+  assert.ok(!uploaded.includes(PRIVATE.CALL_POSTBACK_SECRET), "postback secret must never enter bundle");
+  assert.ok(!uploaded.includes(PRIVATE.SUPABASE_SERVICE_ROLE_KEY), "service role key must never enter bundle");
+
+  // Placeholder 8005550199 fallback phone rejected when ENABLE_MARKETCALL=true
+  const dummyPhone = cloudflare(fixture(t, {
+    settings: {
+      ENABLE_MARKETCALL: "true",
+      NEXT_PUBLIC_MC_SITE_ID: "4123",
+      NEXT_PUBLIC_MC_CAMPAIGN_ID: "9876",
+      NEXT_PUBLIC_FALLBACK_PHONE: "+18005550199",
+    },
+  }));
+  assert.notEqual(dummyPhone.status, 0);
+  assert.match(dummyPhone.output, /NEXT_PUBLIC_FALLBACK_PHONE/);
 });
 
 test("cloudflare deploy uploads the prerendered pages with the Worker", t => {

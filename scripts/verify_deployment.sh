@@ -2,13 +2,42 @@
 set -euo pipefail
 node --input-type=module - "${1:-https://hvaccodecheck.com}" <<'JS'
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
 import http from 'node:http'
+import * as nodeUtil from 'node:util'
+
 const base = new URL(process.argv[2]).origin
 const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)
 const canonical = local ? 'https://hvaccodecheck.com' : base
-const headers = { 'User-Agent': 'HVACCodeCheck-Verify/1.1 (+https://hvaccodecheck.com)' }
+const headers = { 'User-Agent': 'HVACCodeCheck-Verify/1.2 (+https://hvaccodecheck.com)' }
 const pages = new Map()
 const pageHeaders = new Map()
+
+function readLocalFlags() {
+  if (!existsSync('.env.local')) return {}
+  const text = readFileSync('.env.local', 'utf8')
+  if (typeof nodeUtil.parseEnv === 'function') return nodeUtil.parseEnv(text)
+  const out = {}
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line || line.startsWith('#')) continue
+    const eq = line.indexOf('=')
+    if (eq !== -1) out[line.slice(0, eq).trim()] = line.slice(eq + 1).trim()
+  }
+  return out
+}
+
+const cfg = { ...readLocalFlags(), ...process.env }
+const expectTypedReports = (cfg.ENABLE_TYPED_REPORTS ?? '').trim() === 'true'
+const expectStripeSales = (cfg.ENABLE_STRIPE_PAYMENTS ?? '').trim() === 'true'
+const expectStripeWebhook = expectStripeSales || [
+  'STRIPE_EXPECTED_ACCOUNT_ID',
+  'STRIPE_EXPECTED_MODE',
+  'STRIPE_WEBHOOK_SECRET',
+  'STRIPE_WEBHOOK_PIN',
+].some(k => (cfg[k] ?? '').trim() !== '')
+const expectMarketcall = (cfg.ENABLE_MARKETCALL ?? '').trim() === 'true'
+
 async function get(path) {
   if (pages.has(path)) return pages.get(path)
   const response = await fetch(base + path, { headers, redirect: 'manual', signal: AbortSignal.timeout(20000) })
@@ -112,6 +141,59 @@ const checks = {
     }
   }
 }
+
+if (expectTypedReports) {
+  checks.typedReports = async () => {
+    const auditMain = await quoteContent('/quote-check/audit')
+    assert.match(auditMain, /HVAC Quote Scope Report/i, '/quote-check/audit missing heading')
+    assert.match(auditMain, /<form\b/i, '/quote-check/audit missing form')
+    const checkHtml = await get('/quote-check')
+    assert.match(checkHtml, /href="\/quote-check\/audit"/, '/quote-check missing typed report CTA')
+  }
+}
+
+if (expectStripeWebhook) {
+  checks.stripeWebhook = async () => {
+    // An unsigned POST returns 400 only when webhookConfig() + HMAC pin verification succeeded
+    // (a missing or mismatched secret/pin returns 503).
+    const res = await fetch(base + '/api/webhooks/stripe', {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: AbortSignal.timeout(20000),
+    })
+    assert.equal(res.status, 400, '/api/webhooks/stripe returned ' + res.status + ' (expected 400 when webhook pin is active)')
+  }
+}
+
+if (expectStripeSales) {
+  checks.stripeCheckout = async () => {
+    // An empty body returns 400 only when salesConfig() + API pin verification succeeded
+    // (a disabled switch or mismatched API pin returns 503).
+    const res = await fetch(base + '/api/checkout', {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: '{}',
+      signal: AbortSignal.timeout(20000),
+    })
+    assert.equal(res.status, 400, '/api/checkout returned ' + res.status + ' (expected 400 when Stripe sales are active)')
+  }
+}
+
+if (expectMarketcall) {
+  checks.marketcall = async () => {
+    const carrierHtml = await get('/codes/carrier/code-33')
+    assert.match(carrierHtml, /\bhvac-dni-phone\b/, '/codes/carrier/code-33 missing PayPerCallBanner hvac-dni-phone anchor')
+    const phoenixHtml = await get('/costs/ac-replacement/arizona/phoenix')
+    assert.match(phoenixHtml, /\bhvac-dni-phone\b/, 'Phoenix cost page missing PayPerCallBanner hvac-dni-phone anchor')
+    const res = await fetch(base + '/api/webhooks/call-postback', {
+      headers,
+      signal: AbortSignal.timeout(20000),
+    })
+    assert.equal(res.status, 401, '/api/webhooks/call-postback returned ' + res.status + ' (expected 401 without token)')
+  }
+}
+
 for (const [name, check] of Object.entries(checks)) {
   try { await check(); console.log('[PASS]', name) }
   catch (error) { console.error('[FAIL]', name, error.message.slice(0,160)); process.exitCode = 1 }

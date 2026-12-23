@@ -11,7 +11,7 @@
 > - **NEVER** attach paid add-ons (no Fly Managed Postgres [$4/mo], no Fly Dedicated IPv4 [$2/mo], no Fly Volumes, no Cloudflare Workers Paid [$5/mo], no Supabase Pro [$25/mo]).
 > - **NEVER** enable billing, a paid plan or a trial to work around a quota error.
 
-> **CURRENT RELEASE SCOPE:** The public catalog (`/codes`, `/costs`, fault codes, city cost pages, legal pages, sitemap) and the nine-item browser quote checklist. **Quote uploads, Stripe checkout, call tracking and report creation stay OFF by default.** Turning any of them on is a separate change that needs the owner's explicit approval and its own review (see Phase 5).
+> **RELEASE & MONETIZATION SCOPE:** The public catalog (`/codes`, `/costs`, fault codes, city cost pages, legal pages, sitemap) and the nine-item browser quote checklist ship on by default. **Quote uploads (`ENABLE_QUOTE_UPLOADS`) remain OFF.** The three `$0/month` Phase 2 monetization pillars — **Typed Quote Scope Reports (`ENABLE_TYPED_REPORTS`)**, **Stripe Paid Report Unlocks (`ENABLE_STRIPE_PAYMENTS`)**, and **Marketcall Pay-Per-Call (`ENABLE_MARKETCALL`)** — are independently gated, fail closed when unset, and activate only when explicitly enabled by the owner (see Section 3 and Phase 5).
 
 ---
 
@@ -33,10 +33,10 @@
 | **Hosting (Path A — Default Recommended)** | **Cloudflare Workers Free (`@opennextjs/cloudflare`)** | **$0/mo**, no card required for Workers, unlimited static asset requests, **100,000 dynamic requests/day** (hard cap — fails instead of billing overages) | Do NOT use R2 or Durable Objects. `open-next.config.ts` uses the read-only `staticAssetsIncrementalCache`, so catalog pages are prerendered at build time: redeploy after changing catalog rows. Deploy only with `CONFIRMED_WORKERS_FREE=1 npm run deploy:cf` after verifying the account's Workers plan in the dashboard. |
 | **Hosting (Path B — Container Alternative)** | **Fly.io Free Plan** | **$5/mo permanent org usage credit** (requires card-verified personal org; unverified orgs only get a 7-day $1 trial — abort if unverified!) | `$5/mo` credit is shared across ALL apps in the user's Fly org and has **no hard spend cap**. Keep `min_machines_running = 0`, `auto_stop_machines = "stop"`, 1 `shared-cpu-1x` 512MB Machine, `--shared` IPv4 only, 0 Volumes, 0 Fly Postgres. The Fly GitHub workflow is disabled. |
 | **Database & Storage** | **Supabase Free Plan** | **$0/mo** (no trial), 500 MB Postgres, 1 GB Storage, 5 GB egress + 5 GB cached egress, max 2 active free projects | Verify active free project count <= 2. Use the existing free project. The keepalive/backup workflow runs only when the repository variable `ENABLE_HVAC_BACKUP` is `true`; it stores public tables only, for 30 days. |
-| **Multimodal AI** | **Google AI Studio (`gemini-2.5-flash`)** | **$0/mo Free Usage Tier** | **Inactive in this release** (`ENABLE_QUOTE_UPLOADS` off). Never send personal estimates to unpaid Gemini. Enabling uploads needs a separate privacy and provider review. If ever enabled, create the key ONLY at `https://aistudio.google.com/apikey` on a project with **NO Google Cloud Billing account linked**. |
-| **CI/CD & Backups** | **GitHub Free + GitHub Actions** | **$0/mo**, unlimited public-repo Actions minutes (2,000/month on private repos) | `cloudflare-deploy.yml` runs a **dry-run build & test check only** on PRs to `main` and manual dispatch — **pushes do not deploy**. Keep Actions spending disabled; check the remaining free allowance before enabling the backup workflow on private repos. |
-| **Checkout** | **Stripe Standard** | **$0/mo** (no monthly fee; 2.9% + $0.30 deducted only when a report sells) | **Inactive in this release** (`ENABLE_STRIPE_PAYMENTS` off). Hosted Checkout + `/api/webhooks/stripe`. Enabling follows Phase 5 and `tests/checkout.md` exactly. No paid Radar/Billing. |
-| **Pay-Per-Call** | **Marketcall Publisher (or Service Direct Easy Earn)** | **$0/mo** (built-in `mc-calltracking.js` DNI script for affiliates) | **Inactive in this release.** Never sign up for Ringba, TrackDrive, or CallRail trials. |
+| **Multimodal AI** | **Google AI Studio (`gemini-2.5-flash`)** | **$0/mo Free Usage Tier** | **Inactive (`ENABLE_QUOTE_UPLOADS` off).** Never send personal estimates to unpaid Gemini. Enabling uploads needs a separate privacy and provider review. If ever enabled, create the key ONLY at `https://aistudio.google.com/apikey` on a project with **NO Google Cloud Billing account linked**. |
+| **CI/CD & Backups** | **GitHub Free + GitHub Actions** | **$0/mo**, unlimited public-repo Actions minutes (2,000/month on private repos) | `cloudflare-deploy.yml` runs a **dry-run build & test check** on PRs to `main` and deploys live **only** on manual `workflow_dispatch` (`deploy_live=true` on `main`). Pushes never auto-deploy. Keep Actions spending disabled. |
+| **Checkout** | **Stripe Standard** | **$0/mo** (no monthly fee; 2.9% + $0.30 deducted only when a report sells) | Gated behind `ENABLE_STRIPE_PAYMENTS=true` + cryptographic HMAC pins (`STRIPE_WEBHOOK_PIN`, `STRIPE_API_PIN`). Hosted Checkout + `/api/webhooks/stripe`. Enabling follows Phase 5 and `tests/checkout.md` exactly. No paid Radar/Billing. |
+| **Pay-Per-Call** | **Marketcall Publisher (or Service Direct Easy Earn)** | **$0/mo** (built-in `mc-calltracking.js` DNI script for affiliates) | Gated behind `ENABLE_MARKETCALL=true`. Never sign up for Ringba, TrackDrive, or CallRail trials. |
 
 ---
 
@@ -57,7 +57,7 @@ Choose **Path A** by default unless the human explicitly requests Fly.io:
 
 Check whether `.env.local` already exists (do not print its contents). If a required value is missing, ask the owner once.
 
-### Required for the current release (catalog only)
+### Base catalog settings (always required)
 1. **`NEXT_PUBLIC_SITE_URL`** — exactly `https://hvaccodecheck.com` (the deploy script refuses anything else).
 2. **`NEXT_PUBLIC_SUPABASE_URL`** — Supabase Dashboard -> Project Settings -> API (Free project).
 3. **`NEXT_PUBLIC_SUPABASE_ANON_KEY`** — Supabase Dashboard -> Project Settings -> API (`anon` `public` key).
@@ -65,31 +65,25 @@ Check whether `.env.local` already exists (do not print its contents). If a requ
    ```bash
    CRON_SECRET="$(openssl rand -hex 32)"
    ```
-5. **Cloudflare auth** — the named Wrangler profile `hvaccodecheck`, created once per workstation:
+5. **Cloudflare auth** — `CLOUDFLARE_API_TOKEN` (for GitHub Actions `deploy_live`) or the named Wrangler profile `hvaccodecheck` on a workstation:
    ```bash
    npx wrangler auth create hvaccodecheck --scopes user:read account:read workers_scripts:write workers_routes:write zone:read
    ```
 
-`scripts/deploy_cloudflare_free.sh` sends **only** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `CRON_SECRET` to Cloudflare. Do not add other secrets to it without the owner's approval.
+By default (while `ENABLE_TYPED_REPORTS`, `ENABLE_STRIPE_PAYMENTS`, `ENABLE_MARKETCALL`, and `STRIPE_*` are empty), `scripts/deploy_cloudflare_free.sh` sends **only** `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `CRON_SECRET` to Cloudflare.
 
-OpenNext copies every `.env.local` value into the Worker bundle at build time. The deploy script therefore runs `node scripts/release_env.mjs seal` after `npm run build:cf`. It keeps only the public settings in the bundle (`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_FALLBACK_PHONE`, `NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY`) and stops the deploy if a private value is found anywhere in it. **Never run `wrangler deploy` by hand on a build the script has not sealed.** The allow-lists live in `scripts/release_env.mjs`; changing them needs the owner's approval.
+OpenNext copies every `.env.local` value into the Worker bundle at build time. The deploy script therefore runs `node scripts/release_env.mjs seal` after `npm run build:cf`. It keeps only the public allow-list in the bundle (`NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_FALLBACK_PHONE`, `NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY`, plus `ENABLE_TYPED_REPORTS` only when `"true"`, plus `NEXT_PUBLIC_MC_SITE_ID` and `NEXT_PUBLIC_MC_CAMPAIGN_ID` only when `ENABLE_MARKETCALL="true"`) and stops the deploy if any private secret or HMAC pin (`SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_WEBHOOK_PIN`, `STRIPE_SECRET_KEY`, `STRIPE_API_PIN`, `CALL_POSTBACK_SECRET`, `GEMINI_API_KEY`) is found anywhere in `.open-next`. **Never run `wrangler deploy` by hand on a build the script has not sealed.**
 
-### Not used by the current release (leave unset in production)
-`SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `CALL_POSTBACK_SECRET`, `NEXT_PUBLIC_MC_SITE_ID`, `NEXT_PUBLIC_MC_CAMPAIGN_ID`, `ENABLE_QUOTE_UPLOADS`, `ENABLE_TYPED_REPORTS`, and every `STRIPE_*` / `ENABLE_STRIPE_PAYMENTS` setting. The features that use them are off and fail closed without them. The deploy script refuses to build while `NEXT_PUBLIC_MC_SITE_ID` or `NEXT_PUBLIC_MC_CAMPAIGN_ID` is set, because `next build` would inline them into browser code and switch call tracking on.
+### Phase 2 Monetization Settings (Owner-Approved Gates)
 
-### Needed only when Stripe is enabled later (Phase 5, owner approval required)
-| Setting | Purpose |
-| :--- | :--- |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-only ledger access for checkout and webhook. |
-| `STRIPE_EXPECTED_ACCOUNT_ID` | Independently verified direct account ID (`acct_…`). No default. |
-| `STRIPE_EXPECTED_MODE` | Exactly `test` or `live`. No default. |
-| `STRIPE_WEBHOOK_SECRET` | Signing secret for that account's snapshot event destination in that mode. |
-| `STRIPE_WEBHOOK_PIN` | Enrolled HMAC pin for the webhook secret (format in `tests/checkout.md`). |
-| `ENABLE_STRIPE_PAYMENTS` | Exactly `true` only when new sales are approved. |
-| `STRIPE_SECRET_KEY` | `sk_`/`rk_` key matching the mode. Needed for new sales only. |
-| `STRIPE_API_PIN` | Enrolled HMAC pin for the API key. Needed for new sales only. |
+| Pillar & Switch | Required Settings | Guardrail Enforced by `scripts/release_env.mjs` |
+| :--- | :--- | :--- |
+| **1. Typed Quote Scope Reports** (`ENABLE_TYPED_REPORTS=true`) | `SUPABASE_SERVICE_ROLE_KEY` | Requires all 10 checkout/RPC schema definitions (`lookup_private_audit`, `hvac_payments`). `SUPABASE_SERVICE_ROLE_KEY` is sent only as a Worker runtime secret and scanned out of `.open-next`. |
+| **2A. Stripe Webhook & Delayed Settlement** (`ENABLE_STRIPE_PAYMENTS` empty or `false` while `STRIPE_*` configured) | `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_EXPECTED_ACCOUNT_ID` (`acct_…`), `STRIPE_EXPECTED_MODE` (`test` or `live`), `STRIPE_WEBHOOK_SECRET`, `STRIPE_WEBHOOK_PIN` | Pre-validates `STRIPE_WEBHOOK_PIN` via constant-time HMAC-SHA256 (`npm run stripe:pins`) before building. Keeps `/api/webhooks/stripe` active while new sales stay paused. |
+| **2B. Stripe Paid Report Unlocks** (`ENABLE_STRIPE_PAYMENTS=true`) | All 2A settings + `STRIPE_SECRET_KEY`, `STRIPE_API_PIN` (and optional `STRIPE_AUDIT_PRICE_CENTS`, default `1500`) | Pre-validates `sk_test_`/`rk_test_` vs `sk_live_`/`rk_live_` mode match and `STRIPE_API_PIN` HMAC-SHA256 before building. All Stripe settings stay runtime-only secrets. |
+| **3. Marketcall Pay-Per-Call** (`ENABLE_MARKETCALL=true`) | `SUPABASE_SERVICE_ROLE_KEY`, `CALL_POSTBACK_SECRET` (>= 32 chars), numeric `NEXT_PUBLIC_MC_SITE_ID` & `NEXT_PUBLIC_MC_CAMPAIGN_ID`, real `NEXT_PUBLIC_FALLBACK_PHONE` (and optional `NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY`) | Refuses `NEXT_PUBLIC_MC_*` unless `ENABLE_MARKETCALL=true`. Refuses the `8005550199` placeholder phone so `PayPerCallBanner` cannot deploy hidden. |
 
-If any of the four webhook settings is missing or mismatched, `/api/webhooks/stripe` returns `503` to every delivery by design. Keep the webhook settings installed while any session could still settle, even after new sales are switched off.
+If any of the four Stripe webhook settings is missing or mismatched, `/api/webhooks/stripe` returns `503` to every delivery by design. Keep the webhook settings installed while any session could still settle, even after new sales are switched off.
 
 ---
 
@@ -114,9 +108,9 @@ npm ci
 ### Phase 1: Supabase Free Database
 1. Verify the owner has at most 2 active Free Supabase projects.
 2. Apply SQL from **this repository only**, with `psql -v ON_ERROR_STOP=1`:
-   - **Fresh, empty database:** `supabase/schema.sql`, then `supabase/seed.sql`.
-   - **Existing database:** do **not** re-run `schema.sql`. Apply only the missing files in `supabase/migrations/`, in filename order, one file per transaction, after rehearsing them on a disposable PostgreSQL copy with Supabase roles and a restore point. Follow the checklist in `tests/checkout.md` and stop on any conflict.
-   - Application code that calls the new database functions (for example `lookup_private_audit`) must not be deployed before those migrations are applied.
+   - **Fresh, empty database:** `supabase/schema.sql` (which includes all 10 checkout/RPC migrations at the end), then `supabase/seed.sql`.
+   - **Existing pre-migration database:** do **not** re-run `schema.sql`. Apply only the missing files in `supabase/migrations/`, in filename order, one file per transaction, after rehearsing them on a disposable PostgreSQL copy with Supabase roles and a restore point. Follow the checklist in `tests/checkout.md` and stop on any conflict.
+   - Application code that calls the new database functions (for example `lookup_private_audit` or `hvac_checkout_step`) must not be deployed before those definitions exist and PostgREST has reloaded its schema cache (`NOTIFY pgrst, 'reload schema';`).
 3. **Verification Gate 1 (60 fault codes and 20 city benchmarks):**
 ```bash
 curl -sS "${NEXT_PUBLIC_SUPABASE_URL}/rest/v1/fault_codes?select=id" \
@@ -129,7 +123,7 @@ curl -sS "${NEXT_PUBLIC_SUPABASE_URL}/rest/v1/city_cost_benchmarks?select=id" \
 ```
 
 ### Phase 2: `.env.local` & Local Build Gate
-1. Write `.env.local` (and `.dev.vars` for local Wrangler testing) with the Section 3 current-release values. Never commit or upload these files.
+1. Write `.env.local` (and `.dev.vars` for local Wrangler testing) with the Section 3 values. Never commit or upload these files.
 2. Run every gate; all must exit `0`:
 ```bash
 npx tsc --noEmit
@@ -145,37 +139,34 @@ npm run verify -- http://127.0.0.1:3000
 ```
 - **Verification Gate 2:** every command passes and every local check prints `[PASS]` before any cloud deployment.
 
-### Phase 3: GitHub Repository & Backup Workflow
-- The repository already exists (`origin`). **Do not run `gh repo create`.** Only if no remote exists, ask the owner before creating one:
-```bash
-gh repo create hvaccodecheck --private --source=. --remote=origin --push
-```
-- The backup workflow needs exactly these (after owner approval):
+### Phase 3: GitHub Repository, Backup Workflow & Cloud Deploy Secrets
+- The repository already exists (`origin`). **Do not run `gh repo create`.**
+- The twice-weekly catalog backup workflow (`supabase-keepalive-backup.yml`) uses ONLY public catalog read keys plus `CRON_SECRET`:
 ```bash
 gh secret set SUPABASE_URL --body "$NEXT_PUBLIC_SUPABASE_URL"
 gh secret set SUPABASE_ANON_KEY --body "$NEXT_PUBLIC_SUPABASE_ANON_KEY"
 gh secret set CRON_SECRET --body "$CRON_SECRET"
 gh variable set ENABLE_HVAC_BACKUP --body true
 ```
-- **Never store `SUPABASE_SERVICE_ROLE_KEY` in GitHub.** The workflow does not use it.
+- With the owner's explicit approval, `cloudflare-deploy.yml` (`workflow_dispatch` with `deploy_live=true` on `main`) accepts `CLOUDFLARE_API_TOKEN`, `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_WEBHOOK_PIN`, `STRIPE_SECRET_KEY`, `STRIPE_API_PIN`, and `CALL_POSTBACK_SECRET` from GitHub Repository Secrets, plus non-secret flags and IDs (`ENABLE_TYPED_REPORTS`, `ENABLE_STRIPE_PAYMENTS`, `ENABLE_MARKETCALL`, `STRIPE_EXPECTED_ACCOUNT_ID`, `STRIPE_EXPECTED_MODE`, `STRIPE_AUDIT_PRICE_CENTS`, `NEXT_PUBLIC_MC_SITE_ID`, `NEXT_PUBLIC_MC_CAMPAIGN_ID`, `NEXT_PUBLIC_FALLBACK_PHONE`, `NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY`) from GitHub Repository Variables (or Secrets). The backup workflow never receives `SUPABASE_SERVICE_ROLE_KEY` or Stripe/Marketcall secrets.
 
 ### Phase 4A: Deploy via Path A — Cloudflare Workers Free (Recommended)
 1. Confirm in the Cloudflare dashboard that the target account is on **Workers Free** (separately from the zone plan).
 2. Confirm `git status --porcelain` is empty and the Phase 1 database matches this commit.
-3. With the owner's go-ahead:
+3. With the owner's go-ahead, either dispatch `Cloudflare Workers build verification` on `main` with `deploy_live=true` in GitHub Actions, or run locally:
 ```bash
 CONFIRMED_WORKERS_FREE=1 npm run deploy:cf
 ```
 **What `scripts/deploy_cloudflare_free.sh` does:**
 1. Refuses to run unless `CONFIRMED_WORKERS_FREE=1`.
 2. Refuses an uncommitted tree, or a copy that is not a git checkout. `ALLOW_UNCOMMITTED_DEPLOY=1` overrides this only for changes the owner has approved exactly (Section 0, rule 2).
-3. Reads `.env.local`, requires `NEXT_PUBLIC_SUPABASE_URL` (https), `NEXT_PUBLIC_SUPABASE_ANON_KEY`, a generated `CRON_SECRET` of at least 32 characters and `NEXT_PUBLIC_SITE_URL=https://hvaccodecheck.com`, refuses call-tracking IDs, and writes only the approved runtime secrets to a private temp file that is deleted on exit.
+3. Validates `.env.local` via `scripts/release_env.mjs prepare` (including HMAC pins, Stripe mode match, and Marketcall phone/ID checks when enabled) and writes only the approved runtime secrets to a private temp file deleted on exit.
 4. Runs `tsc --noEmit`, `npm test`, `npm run build` and `npm run build:cf`.
-5. Copies the prerendered pages into the Worker's assets with `opennextjs-cloudflare populateCache remote`. `wrangler deploy` alone would ship the read-only cache empty, and every page would be rendered again on each request.
-6. Seals the bundle with `scripts/release_env.mjs seal` (Section 3): private settings are removed from it and the deploy stops if one is still found.
-7. Runs `wrangler deploy --dry-run`, then `wrangler deploy` with the `hvaccodecheck` profile and only the approved runtime secrets.
+5. Copies the prerendered pages into the Worker's assets with `opennextjs-cloudflare populateCache remote`.
+6. Seals the bundle with `scripts/release_env.mjs seal` (Section 3): private settings are removed from `next-env.mjs` and the deploy stops if any secret or pin appears anywhere in `.open-next`.
+7. Runs `wrangler deploy --dry-run`, then `wrangler deploy` with only the approved runtime secrets.
 8. Binds `hvaccodecheck.com` and `www.hvaccodecheck.com` as Custom Domains from `wrangler.jsonc` (Universal SSL).
-9. Runs `scripts/verify_deployment.sh https://hvaccodecheck.com`.
+9. Runs `scripts/verify_deployment.sh https://hvaccodecheck.com` (11 core checks + live Phase 2 checks for every enabled monetization pillar).
 
 Pushing to GitHub does not deploy.
 
@@ -185,58 +176,48 @@ CONFIRMED_FLY_FREE=1 ./scripts/deploy_fly_free.sh hvaccodecheck hvaccodecheck
 ```
 **Guardrails enforced by `scripts/deploy_fly_free.sh`:**
 1. Refuses to run unless `CONFIRMED_FLY_FREE=1`. Set it only after confirming the Section 2 conditions: a card-verified org, no trial, and unused monthly credit. Also refuses an uncommitted tree.
-2. Confirms `fly.toml` enforces `min_machines_running = 0`, `auto_stop_machines = "stop"`, `memory = "512mb"`, and zero `[mounts]` volumes, before it creates anything on Fly. It compares values, so the single quotes that Fly's own tooling writes are accepted. Every place that sets one of these must carry that value; a commented-out line does not count.
+2. Confirms `fly.toml` enforces `min_machines_running = 0`, `auto_stop_machines = "stop"`, `memory = "512mb"`, and zero `[mounts]` volumes, before it creates anything on Fly.
 3. Lists existing apps in the personal Fly org (`fly apps list`), because every app shares the `$5/mo` allowance.
 4. Allocates ONLY `--shared` IPv4 (`$0`) and Anycast IPv6 (`$0`) — **never** dedicated IPv4 (`$2/mo`).
-5. Imports only the current-release runtime settings as Fly secrets, never the whole `.env.local`. Passes the two public Supabase settings as build args so the image prerenders the catalog from the database.
+5. Imports only the validated runtime settings as Fly secrets, never the whole `.env.local`, and passes `NEXT_PUBLIC_*` settings as build args.
 6. Targets the app with `-a` and does not rewrite `fly.toml`.
 7. Builds remotely (`DOCKER_BUILD=1` enabling `output: "standalone"`) and issues free Let's Encrypt certs for both hostnames.
-8. Prints the Cloudflare DNS records to add, with the proxy set to **DNS Only (Grey Cloud)** until `fly certs check hvaccodecheck.com` reports `Issued`.
 
-### Phase 5: Monetization & Search Console
-1. **Google Search Console ($0/mo):** add the domain property `hvaccodecheck.com` (verified through Cloudflare DNS) and submit `https://hvaccodecheck.com/sitemap.xml`.
-2. **Typed Quote Scope Reports (No-AI, No-Upload) — OFF by default (`ENABLE_TYPED_REPORTS`).** Enable only with the owner's explicit approval after Phase 1 migrations (at minimum `20261222_checkout_isolation.sql` defining `lookup_private_audit`) are applied to Supabase, by setting `ENABLE_TYPED_REPORTS=true` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` and redeploying via `npm run deploy:cf`. Free report summaries work while `ENABLE_STRIPE_PAYMENTS` remains off.
-3. **Stripe — OFF in this release.** Enable only with the owner's explicit approval, in this order:
-   1. Finish and commit the checkout code; `node --test tests/checkout.test.cjs` passes.
-   2. Rehearse and apply the `supabase/migrations/` files (Phase 1) and verify the PostgREST schema cache.
-   3. Verify the intended direct account and mode independently. In Stripe -> Workbench -> Webhooks, create a **snapshot** event destination for **Your account** at `https://hvaccodecheck.com/api/webhooks/stripe` subscribed to **all three** events:
+### Phase 5: Monetization & Search Console Rollout Order
+1. **Google Search Console ($0/mo):** domain property `hvaccodecheck.com` verified via Cloudflare DNS with `https://hvaccodecheck.com/sitemap.xml` submitted.
+2. **Typed Quote Scope Reports (No-AI, No-Upload — `ENABLE_TYPED_REPORTS=true`):**
+   1. Confirm `public.lookup_private_audit` and `hvac_payments` exist on Supabase Free and run `NOTIFY pgrst, 'reload schema';`.
+   2. Set `SUPABASE_SERVICE_ROLE_KEY` and `ENABLE_TYPED_REPORTS=true`, then deploy. Free report summaries (`/quote-check/audit` -> `/quote-check/report/<token>`) work immediately even while Stripe remains off.
+3. **Stripe Paid Report Unlocks (`ENABLE_STRIPE_PAYMENTS=true`):**
+   1. Verify the intended direct Stripe account ID (`acct_…`) and mode (`test` or `live`) independently.
+   2. In Stripe -> Workbench -> Webhooks, create a **snapshot** event destination for **Your account** at `https://hvaccodecheck.com/api/webhooks/stripe` subscribed to **all three** events:
       - `checkout.session.completed`
       - `checkout.session.async_payment_succeeded`
       - `checkout.session.async_payment_failed`
 
       Subscribing to `checkout.session.completed` alone leaves delayed (bank) payments permanently locked.
-   4. Enroll the webhook and API pins (`tests/checkout.md`), then extend the release script, with owner review, to pass the Section 3 Stripe settings.
-   5. Deploy with `ENABLE_STRIPE_PAYMENTS` still off. Confirm the webhook accepts a signed test delivery in test mode.
-   6. Switch `ENABLE_STRIPE_PAYMENTS=true` only after reconciliation is complete and the owner approves.
-4. **Marketcall — OFF in this release.** When approved: join a US Residential HVAC inbound call offer, add `hvaccodecheck.com` under *Call Tracking -> Sites* (DOM selector `a.hvac-dni-phone`), set the server postback to `https://hvaccodecheck.com/api/webhooks/call-postback?token=<CALL_POSTBACK_SECRET>&subid={subid}&payout={payout}&status={status}`, then, with owner review, extend `scripts/release_env.mjs` to allow the two `NEXT_PUBLIC_MC_*` IDs and to send `CALL_POSTBACK_SECRET` and `SUPABASE_SERVICE_ROLE_KEY` as runtime secrets, set the IDs and redeploy. The postback answers `401` without its secret, `503` without the service-role key and `400` for a payout that is not a dollar amount.
+   3. Enroll `STRIPE_WEBHOOK_PIN` and `STRIPE_API_PIN` locally with `npm run stripe:pins` (never in shared/cloud shells).
+   4. Deploy first with `ENABLE_STRIPE_PAYMENTS=false` (webhook active, sales paused) and confirm Stripe delivers a signed test event (`200`) and unsigned POSTs return `400` (`[PASS] stripeWebhook`).
+   5. Switch `ENABLE_STRIPE_PAYMENTS=true` and redeploy (`[PASS] stripeCheckout`).
+4. **Marketcall Pay-Per-Call (`ENABLE_MARKETCALL=true`):**
+   1. Join a US Residential HVAC inbound call offer on Marketcall ($0/mo affiliate publisher account; never sign up for Ringba, TrackDrive, or CallRail trials).
+   2. Add `hvaccodecheck.com` under *Call Tracking -> Sites* (DOM selector `a.hvac-dni-phone`) and note the numeric `NEXT_PUBLIC_MC_SITE_ID`, numeric `NEXT_PUBLIC_MC_CAMPAIGN_ID`, and assigned tracking/fallback phone number (`NEXT_PUBLIC_FALLBACK_PHONE` & `NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY`).
+   3. Generate `CALL_POSTBACK_SECRET="$(openssl rand -hex 32)"` and configure the Marketcall server postback URL:
+      `https://hvaccodecheck.com/api/webhooks/call-postback?token=<CALL_POSTBACK_SECRET>&subid={subid}&payout={payout}&status={status}`
+   4. Set `ENABLE_MARKETCALL=true` with those values and redeploy (`[PASS] marketcall`).
 
 ### Phase 6: Post-Deploy Verification Suite
 ```bash
 npm run verify -- https://hvaccodecheck.com
 ```
-Do **not** report completion until all 11 checks print `[PASS]`:
-1. `homepage` — `GET /` returns `200`, contains `HVACCodeCheck`, and sets `X-Content-Type-Options: nosniff` and `X-Frame-Options: DENY`.
-2. `directories` — `GET /codes` and `GET /costs` return `200` with no upload field or AI-analysis claim.
-3. `database` — `GET /api/health` returns `200` with `"dbConnected":true`.
-4. `carrier` — `/codes/carrier/code-33` contains `FAQPage` and `TechArticle` JSON-LD.
-5. `trane` — `/codes/trane/5-blinks` shows `Critical Safety Lockout` and `Immediate Precautions` and hides DIY checks.
-6. `phoenix` — `/costs/ac-replacement/arizona/phoenix` contains `$7,800`.
-7. `sitemap` — `/sitemap.xml` has >= 80 unique paths (including `/codes` and `/costs`), all on `https://hvaccodecheck.com`.
-8. `legal` — `/privacy`, `/terms` and `/disclosure` return `200`.
-9. `redirect` — `https://www.hvaccodecheck.com` returns `308` to `https://hvaccodecheck.com/`.
-10. `checklists` — `/`, `/quote-check` and >= 20 city pages each show the nine-item checklist, scope score, disabled Print button, and Clear button, with no upload field or AI-analysis claim.
-11. `faultChecklists` — >= 60 fault pages each link to the `/quote-check` checklist with no upload field.
+Do **not** report completion until all 11 core checks (plus active Phase 2 checks `typedReports`, `stripeWebhook`, `stripeCheckout`, `marketcall`) print `[PASS]`.
 
 ---
 
 ## 5. Troubleshooting & Edge-Case Recovery
 
-- **Supabase Free 7-day pause warning:** confirm the repository variable `ENABLE_HVAC_BACKUP` is `true` and the `Supabase health and public catalog backup` workflow is enabled. It reads `fault_codes` and `city_cost_benchmarks` and checks `/api/health` every Monday and Thursday at 09:00 UTC, keeping JSON artifacts for 30 days.
-- **Stripe webhook returns 503 on every delivery:** one of `STRIPE_EXPECTED_ACCOUNT_ID`, `STRIPE_EXPECTED_MODE`, `STRIPE_WEBHOOK_SECRET` or `STRIPE_WEBHOOK_PIN` is missing or does not match. This fails closed on purpose. Fix the configuration, then resend undelivered events (Dashboard: up to 15 days; Stripe CLI: up to 30 days).
-- **Gemini Free Tier `429 RESOURCE_EXHAUSTED`:** only relevant if uploads are enabled later. `/api/audit` returns a clean retry message. Do NOT attach a billing card unless the owner explicitly moves to a paid tier.
+- **Supabase Free 7-day pause warning:** confirm the repository variable `ENABLE_HVAC_BACKUP` is `true` and the `Supabase health and public catalog backup` workflow is enabled.
+- **Stripe webhook returns 503 on every delivery:** one of `STRIPE_EXPECTED_ACCOUNT_ID`, `STRIPE_EXPECTED_MODE`, `STRIPE_WEBHOOK_SECRET` or `STRIPE_WEBHOOK_PIN` is missing or does not match. Run `npm run stripe:pins` locally to verify pins, redeploy, then resend undelivered events (Dashboard: up to 15 days; Stripe CLI: up to 30 days).
+- **Marketcall banner does not appear on fault or city pages:** verify `ENABLE_MARKETCALL=true` and `NEXT_PUBLIC_FALLBACK_PHONE` is a real phone number (not `+18005550199`), then redeploy so static pages re-prerender with the updated public env.
 - **Cloudflare Workers `1102` CPU limit (10 ms CPU on Workers Free):** network wait time does not count; only active JS parsing/crypto does. Avoid heavy synchronous PDF-rendering or image-resizing libraries in Worker routes.
-- **Deploy script stops with "Verify the target account uses Workers Free":** check the plan in the dashboard first, then rerun with `CONFIRMED_WORKERS_FREE=1`.
-- **Deploy script stops with "Uncommitted changes":** commit first (Section 0, rule 2). Use `ALLOW_UNCOMMITTED_DEPLOY=1` only for changes the owner has approved exactly.
-- **Deploy script stops with "Release check failed":** the message names a setting or a file, never a value. Fix `.env.local` (missing value, wrong site URL, placeholder or short `CRON_SECRET`, a call-tracking ID that must stay empty). If it says "Private settings found in the bundle", do not deploy: a private value was compiled into the build output. Tell the owner.
-- **A catalog change in Supabase does not show on the site:** catalog pages are prerendered at build time. Redeploy (Phase 4A) to refresh them.
-- **Checking that pages come from the prerender cache:** a prerendered page answers with the header `x-opennext-cache: HIT` on Cloudflare. If a catalog page lacks it, the cache was not uploaded: deploy with the script, never with `wrangler deploy` alone. Local `wrangler dev` always presents requests as `hvaccodecheck.com`, so test the `www` redirect with `npm run start` as in Phase 2.
+- **Deploy script stops with "Release check failed":** the message names a setting or a file, never a value. Fix `.env.local` or GitHub Secrets/Variables. If it says "Private settings found in the bundle", do not deploy: a private value was compiled into the build output.

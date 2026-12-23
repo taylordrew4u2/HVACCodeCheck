@@ -837,3 +837,15 @@ test("the sitemap includes /codes and /costs and excludes private report pages",
   assert.ok(urls.includes("https://hvaccodecheck.com/costs"));
   for (const url of urls) assert.doesNotMatch(url, /\/quote-check\/|\/api\//);
 });
+
+test("city cost benchmark page renders typed report CTA only when ENABLE_TYPED_REPORTS is true", async () => {
+  const params = { service: "ac-replacement", state: "arizona", city: "phoenix" };
+  const offHtml = await render(CITY_PAGE, params);
+  assert.doesNotMatch(offHtml, /\/quote-check\/audit/);
+
+  env.ENABLE_TYPED_REPORTS = "true";
+  const onHtml = await render(CITY_PAGE, params);
+  assert.match(onHtml, /href="\/quote-check\/audit"/);
+  assert.equal((onHtml.match(/type="checkbox"/g) || []).length, 0, "CTA adds zero extra checkboxes");
+  assert.doesNotMatch(onHtml, /type="file"|\bupload\b|\bAI[- ]/i);
+});

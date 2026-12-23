@@ -34,6 +34,7 @@ export default async function CityCostPage({ params }: Props) {
   if (!row) notFound();
   const svcTitle = serviceLabel(row.service_type);
   const midpoint = Math.round((row.range_low_usd + row.range_high_usd) / 2);
+  const typedReportsEnabled = process.env.ENABLE_TYPED_REPORTS === "true";
 
   const sameCityOtherService = allBenchmarks.filter(
     (b) => b.city_slug === row.city_slug && b.state_slug === row.state_slug && b.service_type !== row.service_type
@@ -95,7 +96,7 @@ export default async function CityCostPage({ params }: Props) {
           </div>
           <div className="rounded-xl bg-slate-50 p-4">
             <p className="text-xs font-semibold uppercase text-slate-500">Variable-Speed / Complex Scope</p>
-            <p className="mt-1 text-2xl font-extrabold text-slate-900">${row.range_high_usd.toLocaleString()}+</p>
+            <p className="mt-1 text-2xl font-extrabold text-slate-950">${row.range_high_usd.toLocaleString()}+</p>
           </div>
         </div>
       </header>
@@ -106,6 +107,22 @@ export default async function CityCostPage({ params }: Props) {
         </ul>
       </section>
       <QuoteChecklist />
+      {typedReportsEnabled && (
+        <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+          <h2 className="text-base font-bold text-slate-900">
+            Have a written {row.city_display} HVAC estimate in hand?
+          </h2>
+          <p className="mt-1 text-sm text-slate-700">
+            Enter your quote&apos;s job type, total price, ZIP code, and written scope items to build a private report link with {row.city_display} benchmark context. No document file, name, or email required.
+          </p>
+          <Link
+            href="/quote-check/audit"
+            className="mt-3 inline-block rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
+          >
+            Build a private quote scope report &rarr;
+          </Link>
+        </section>
+      )}
       <PayPerCallBanner pageSubId={`${row.city_slug}_${row.service_type}`} severity="pro_recommended" />
 
       {related.length > 0 && (

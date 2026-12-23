@@ -10,6 +10,33 @@ on:
         required: false
         default: false
         type: boolean
+      enable_typed_reports:
+        description: "Typed quote scope reports (auto uses ENABLE_TYPED_REPORTS repo variable/secret)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - "true"
+          - "false"
+      enable_stripe_payments:
+        description: "Stripe report unlocks (auto uses ENABLE_STRIPE_PAYMENTS; webhook stays active if configured)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - "true"
+          - "false"
+      enable_marketcall:
+        description: "Marketcall pay-per-call DNI (auto uses ENABLE_MARKETCALL repo variable/secret)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - "true"
+          - "false"
 
 permissions:
   contents: read
@@ -53,9 +80,43 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          INPUT_TYPED_REPORTS: ${{ inputs.enable_typed_reports }}
+          CFG_TYPED_REPORTS: ${{ vars.ENABLE_TYPED_REPORTS || secrets.ENABLE_TYPED_REPORTS }}
+          INPUT_STRIPE_PAYMENTS: ${{ inputs.enable_stripe_payments }}
+          CFG_STRIPE_PAYMENTS: ${{ vars.ENABLE_STRIPE_PAYMENTS || secrets.ENABLE_STRIPE_PAYMENTS }}
+          STRIPE_EXPECTED_ACCOUNT_ID: ${{ secrets.STRIPE_EXPECTED_ACCOUNT_ID || vars.STRIPE_EXPECTED_ACCOUNT_ID }}
+          STRIPE_EXPECTED_MODE: ${{ secrets.STRIPE_EXPECTED_MODE || vars.STRIPE_EXPECTED_MODE }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          STRIPE_WEBHOOK_PIN: ${{ secrets.STRIPE_WEBHOOK_PIN }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_API_PIN: ${{ secrets.STRIPE_API_PIN }}
+          STRIPE_AUDIT_PRICE_CENTS: ${{ secrets.STRIPE_AUDIT_PRICE_CENTS || vars.STRIPE_AUDIT_PRICE_CENTS }}
+          INPUT_MARKETCALL: ${{ inputs.enable_marketcall }}
+          CFG_MARKETCALL: ${{ vars.ENABLE_MARKETCALL || secrets.ENABLE_MARKETCALL }}
+          NEXT_PUBLIC_MC_SITE_ID: ${{ secrets.NEXT_PUBLIC_MC_SITE_ID || vars.NEXT_PUBLIC_MC_SITE_ID }}
+          NEXT_PUBLIC_MC_CAMPAIGN_ID: ${{ secrets.NEXT_PUBLIC_MC_CAMPAIGN_ID || vars.NEXT_PUBLIC_MC_CAMPAIGN_ID }}
+          NEXT_PUBLIC_FALLBACK_PHONE: ${{ secrets.NEXT_PUBLIC_FALLBACK_PHONE || vars.NEXT_PUBLIC_FALLBACK_PHONE }}
+          NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY: ${{ secrets.NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY || vars.NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY }}
+          CALL_POSTBACK_SECRET: ${{ secrets.CALL_POSTBACK_SECRET }}
         run: |
           set -euo pipefail
           [[ -n "${CLOUDFLARE_API_TOKEN}" ]] || { echo "Missing CLOUDFLARE_API_TOKEN repository secret."; exit 1; }
+
+          resolve_flag() {
+            local input_val="$1"
+            local cfg_val="$2"
+            if [[ "${input_val}" == "true" || "${input_val}" == "false" ]]; then
+              printf '%s' "${input_val}"
+            else
+              printf '%s' "${cfg_val}"
+            fi
+          }
+
+          RESOLVED_TYPED="$(resolve_flag "${INPUT_TYPED_REPORTS}" "${CFG_TYPED_REPORTS}")"
+          RESOLVED_STRIPE="$(resolve_flag "${INPUT_STRIPE_PAYMENTS}" "${CFG_STRIPE_PAYMENTS}")"
+          RESOLVED_MARKETCALL="$(resolve_flag "${INPUT_MARKETCALL}" "${CFG_MARKETCALL}")"
+
           umask 077
           trap 'rm -f .env.local' EXIT
           {
@@ -63,5 +124,23 @@ jobs:
             printf 'NEXT_PUBLIC_SUPABASE_URL=%s\n' "${SUPABASE_URL}"
             printf 'NEXT_PUBLIC_SUPABASE_ANON_KEY=%s\n' "${SUPABASE_ANON_KEY}"
             printf 'CRON_SECRET=%s\n' "${CRON_SECRET}"
+            [[ -n "${SUPABASE_SERVICE_ROLE_KEY}" ]] && printf 'SUPABASE_SERVICE_ROLE_KEY=%s\n' "${SUPABASE_SERVICE_ROLE_KEY}"
+            [[ -n "${RESOLVED_TYPED}" ]] && printf 'ENABLE_TYPED_REPORTS=%s\n' "${RESOLVED_TYPED}"
+            [[ -n "${RESOLVED_STRIPE}" ]] && printf 'ENABLE_STRIPE_PAYMENTS=%s\n' "${RESOLVED_STRIPE}"
+            [[ -n "${STRIPE_EXPECTED_ACCOUNT_ID}" ]] && printf 'STRIPE_EXPECTED_ACCOUNT_ID=%s\n' "${STRIPE_EXPECTED_ACCOUNT_ID}"
+            [[ -n "${STRIPE_EXPECTED_MODE}" ]] && printf 'STRIPE_EXPECTED_MODE=%s\n' "${STRIPE_EXPECTED_MODE}"
+            [[ -n "${STRIPE_WEBHOOK_SECRET}" ]] && printf 'STRIPE_WEBHOOK_SECRET=%s\n' "${STRIPE_WEBHOOK_SECRET}"
+            [[ -n "${STRIPE_WEBHOOK_PIN}" ]] && printf 'STRIPE_WEBHOOK_PIN=%s\n' "${STRIPE_WEBHOOK_PIN}"
+            [[ -n "${STRIPE_SECRET_KEY}" ]] && printf 'STRIPE_SECRET_KEY=%s\n' "${STRIPE_SECRET_KEY}"
+            [[ -n "${STRIPE_API_PIN}" ]] && printf 'STRIPE_API_PIN=%s\n' "${STRIPE_API_PIN}"
+            [[ -n "${STRIPE_AUDIT_PRICE_CENTS}" ]] && printf 'STRIPE_AUDIT_PRICE_CENTS=%s\n' "${STRIPE_AUDIT_PRICE_CENTS}"
+            [[ -n "${RESOLVED_MARKETCALL}" ]] && printf 'ENABLE_MARKETCALL=%s\n' "${RESOLVED_MARKETCALL}"
+            if [[ "${RESOLVED_MARKETCALL}" == "true" ]]; then
+              [[ -n "${NEXT_PUBLIC_MC_SITE_ID}" ]] && printf 'NEXT_PUBLIC_MC_SITE_ID=%s\n' "${NEXT_PUBLIC_MC_SITE_ID}"
+              [[ -n "${NEXT_PUBLIC_MC_CAMPAIGN_ID}" ]] && printf 'NEXT_PUBLIC_MC_CAMPAIGN_ID=%s\n' "${NEXT_PUBLIC_MC_CAMPAIGN_ID}"
+              [[ -n "${NEXT_PUBLIC_FALLBACK_PHONE}" ]] && printf 'NEXT_PUBLIC_FALLBACK_PHONE=%s\n' "${NEXT_PUBLIC_FALLBACK_PHONE}"
+              [[ -n "${NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY}" ]] && printf 'NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY=%s\n' "${NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY}"
+              [[ -n "${CALL_POSTBACK_SECRET}" ]] && printf 'CALL_POSTBACK_SECRET=%s\n' "${CALL_POSTBACK_SECRET}"
+            fi
           } > .env.local
           CONFIRMED_WORKERS_FREE=1 ./scripts/deploy_cloudflare_free.sh

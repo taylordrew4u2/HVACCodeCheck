@@ -1,6 +1,6 @@
 {
   "name": "hvaccodecheck",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "engines": {
     "node": ">=22.13.0"
@@ -13,6 +13,7 @@
     "preview:cf": "npm run build:cf && npx @opennextjs/cloudflare preview",
     "deploy:cf": "./scripts/deploy_cloudflare_free.sh",
     "deploy:fly": "./scripts/deploy_fly_free.sh",
+    "stripe:pins": "node scripts/enroll_stripe_pins.mjs",
     "verify": "./scripts/verify_deployment.sh",
     "start": "next start",
     "typecheck": "tsc --noEmit",
