@@ -29,11 +29,18 @@ if grep -q '\[mounts\]' fly.toml; then
   echo 'ABORT: Persistent volume detected in fly.toml ($0.15/GB/mo). Remove [mounts] to keep a stopped Machine near $0.'
   exit 1
 fi
-for setting in 'min_machines_running = 0' 'auto_stop_machines = "stop"' 'memory = "512mb"'; do
-  grep -qF "$setting" fly.toml || {
-    echo "ABORT: fly.toml must keep '$setting' to stay inside the Fly free allowance."
+# Compare values, not text: flyctl and the Fly dashboard rewrite fly.toml with single quotes.
+# Every place that sets one of these must carry the free-allowance value. Comments do not count.
+# This is a line scan, not a TOML parser; a setting it cannot find is refused.
+active="$(sed -E 's/[[:space:]]*#.*$//' fly.toml)"
+for rule in 'min_machines_running=0' 'auto_stop_machines=stop' 'memory=512mb'; do
+  key="${rule%%=*}"
+  want="${rule#*=}"
+  values="$(grep -oE "(^|[[:space:]{,.])[\"']?$key[\"']?[[:space:]]*=[[:space:]]*(\"[^\"]*\"|'[^']*'|[^[:space:],}]+)" <<< "$active" | sed -E "s/^[^=]*=[[:space:]]*//; s/^[\"'](.*)[\"']\$/\1/" || true)"
+  if [[ -z "$values" ]] || grep -qvxF "$want" <<< "$values"; then
+    echo "ABORT: fly.toml must set $key to $want everywhere it appears, to stay inside the Fly free allowance."
     exit 1
-  }
+  fi
 done
 
 # Only the current release's runtime settings leave this machine. Validate them before changing anything on Fly.

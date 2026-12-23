@@ -2,11 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PayPerCallBanner } from "@/components/PayPerCallBanner";
-import { equipmentLabel, jsonLd } from "@/lib/format";
+import { brandShortLabel, equipmentLabel, jsonLd, severityBadgeMeta } from "@/lib/format";
 import { getFaultCode, listAllFaultCodes, listFaultCodesByBrand } from "@/lib/supabase";
 
 interface Props { params: Promise<{ brand: string; codeSlug: string }> }
-function cap(s: string) { return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); }
 
 // Prerender every fault code at build time. The Cloudflare build serves prerendered pages from a read-only cache.
 export async function generateStaticParams() {
@@ -17,10 +16,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { brand, codeSlug } = await params;
   const code = await getFaultCode(brand, codeSlug);
   if (!code) return {};
-  const brandName = cap(code.brand);
+  const brandName = brandShortLabel(code.brand);
   return {
     title: `${brandName} Code ${code.code_display}: ${code.meaning} (Causes & Fix)`,
     description: `What ${brandName} ${equipmentLabel(code.equipment_type)} error ${code.code_display} means, safety lockout level, safe first checks, and typical replacement part costs.`,
+    alternates: { canonical: `/codes/${code.brand}/${code.code_slug}` },
   };
 }
 
@@ -30,15 +30,12 @@ export default async function FaultCodeDetailPage({ params }: Props) {
   if (!code) notFound();
 
   const siblings = (await listFaultCodesByBrand(code.brand)).filter((s) => s.code_slug !== code.code_slug);
-  const brandName = cap(code.brand);
+  const brandName = brandShortLabel(code.brand);
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://hvaccodecheck.com";
   const canonicalUrl = `${siteUrl}/codes/${code.brand}/${code.code_slug}`;
+  const typedReportsEnabled = process.env.ENABLE_TYPED_REPORTS === "true";
 
-  const severityBadge = {
-    diy_safe: { label: "DIY-Safe Initial Check", cls: "bg-emerald-100 text-emerald-900 border-emerald-300" },
-    pro_recommended: { label: "Licensed Tech Recommended", cls: "bg-amber-100 text-amber-900 border-amber-300" },
-    critical_safety: { label: "Critical Safety Lockout", cls: "bg-red-100 text-red-900 border-red-300" },
-  }[code.severity];
+  const severityBadge = severityBadgeMeta(code.severity);
 
   const structuredData = [
     {
@@ -79,7 +76,10 @@ export default async function FaultCodeDetailPage({ params }: Props) {
     <article className="space-y-8">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structuredData) }} />
       <nav className="text-sm text-slate-500">
-        <Link href="/" className="hover:text-slate-900">Home</Link> / <Link href={`/codes/${code.brand}`} className="hover:text-slate-900">{brandName} Codes</Link> / <span className="font-semibold text-slate-800">{code.code_display}</span>
+        <Link href="/" className="hover:text-slate-900">Home</Link> /{" "}
+        <Link href="/codes" className="hover:text-slate-900">Error Codes</Link> /{" "}
+        <Link href={`/codes/${code.brand}`} className="hover:text-slate-900">{brandName} Codes</Link> /{" "}
+        <span className="font-semibold text-slate-800">{code.code_display}</span>
       </nav>
 
       <header className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -147,7 +147,16 @@ export default async function FaultCodeDetailPage({ params }: Props) {
       <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
         <h2 className="text-lg font-bold text-slate-900">Did a technician pitch a full $10,000+ replacement after seeing {brandName} code {code.code_display}?</h2>
         <p className="mt-1 text-sm text-slate-700">Use the nine-item checklist to see whether your written quote covers permits, equipment sizing, warranty registration, and more. Your answers stay in this tab.</p>
-        <Link href="/quote-check" className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800">Open the quote checklist &rarr;</Link>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Link href="/quote-check" className="inline-block rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800">
+            Open the quote checklist &rarr;
+          </Link>
+          {typedReportsEnabled && (
+            <Link href="/quote-check/audit" className="inline-block rounded-lg border border-slate-900 bg-white px-4 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-100">
+              Build a private quote scope report &rarr;
+            </Link>
+          )}
+        </div>
       </section>
 
       {siblings.length > 0 && (

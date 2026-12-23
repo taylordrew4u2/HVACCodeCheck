@@ -6,11 +6,14 @@ import http from 'node:http'
 const base = new URL(process.argv[2]).origin
 const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)
 const canonical = local ? 'https://hvaccodecheck.com' : base
+const headers = { 'User-Agent': 'HVACCodeCheck-Verify/1.1 (+https://hvaccodecheck.com)' }
 const pages = new Map()
+const pageHeaders = new Map()
 async function get(path) {
   if (pages.has(path)) return pages.get(path)
-  const response = await fetch(base + path, {redirect:'manual', signal:AbortSignal.timeout(20000)})
+  const response = await fetch(base + path, { headers, redirect: 'manual', signal: AbortSignal.timeout(20000) })
   assert.equal(response.status, 200, path + ' returned ' + response.status)
+  pageHeaders.set(path, response.headers)
   const body = await response.text()
   pages.set(path, body)
   return body
@@ -36,7 +39,19 @@ async function quoteContent(path) {
   return main
 }
 const checks = {
-  async homepage() { assert.match(await get('/'), /HVACCodeCheck/) },
+  async homepage() {
+    const html = await get('/')
+    assert.match(html, /HVACCodeCheck/)
+    const h = pageHeaders.get('/')
+    assert.equal(h.get('x-content-type-options'), 'nosniff', '/ missing X-Content-Type-Options: nosniff')
+    assert.equal(h.get('x-frame-options'), 'DENY', '/ missing X-Frame-Options: DENY')
+  },
+  async directories() {
+    const codesMain = await quoteContent('/codes')
+    assert.match(codesMain, /Error Codes/i, '/codes missing directory heading')
+    const costsMain = await quoteContent('/costs')
+    assert.match(costsMain, /Regional HVAC Replacement Cost Benchmarks/i, '/costs missing directory heading')
+  },
   async database() { assert.equal(JSON.parse(await get('/api/health')).dbConnected, true) },
   async carrier() {
     const html = await get('/codes/carrier/code-33')
@@ -53,12 +68,15 @@ const checks = {
     const html = await get('/costs/ac-replacement/arizona/phoenix')
     assert(html.replaceAll('<!-- -->','').includes('$7,800'))
   },
-  async sitemap() { await sitemapPaths() },
+  async sitemap() {
+    const paths = await sitemapPaths()
+    assert(paths.includes('/codes') && paths.includes('/costs'), 'Sitemap missing /codes or /costs')
+  },
   async legal() { for (const path of ['/privacy','/terms','/disclosure']) await get(path) },
   async redirect() {
     if (local) {
       const response = await new Promise((resolve,reject) => {
-        http.get(base, {headers:{Host:'www.hvaccodecheck.com'},signal:AbortSignal.timeout(20000)}, resolve).on('error',reject)
+        http.get(base, {headers:{...headers, Host:'www.hvaccodecheck.com'},signal:AbortSignal.timeout(20000)}, resolve).on('error',reject)
       })
       response.resume()
       assert.equal(response.statusCode, 308)
@@ -67,7 +85,7 @@ const checks = {
     }
     const www = new URL(base)
     www.hostname = 'www.' + www.hostname
-    const response = await fetch(www, {redirect:'manual', signal:AbortSignal.timeout(20000)})
+    const response = await fetch(www, { headers, redirect: 'manual', signal: AbortSignal.timeout(20000) })
     assert.equal(response.status, 308)
     assert.equal(new URL(response.headers.get('location'), www).href, base + '/')
   },

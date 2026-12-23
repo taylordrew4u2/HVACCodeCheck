@@ -24,6 +24,14 @@ export function Report({ audit, readOnly = false }: { audit: QuoteAuditRow; read
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
+      <nav className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-500 print:hidden">
+        <a href="/quote-check" className="hover:text-slate-900">&larr; Quote checklist</a>
+        <div className="flex items-center gap-4">
+          <a href="/costs" className="hover:text-slate-900">Regional benchmarks</a>
+          <a href="/codes" className="hover:text-slate-900">Error code lookup &rarr;</a>
+        </div>
+      </nav>
+
       <header className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
@@ -54,9 +62,15 @@ export function Report({ audit, readOnly = false }: { audit: QuoteAuditRow; read
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <h2 className="text-lg font-bold text-slate-900">Free Summary: Top Scope Omissions &amp; Regional Context</h2>
         <p className="mt-2 text-sm text-slate-700">{audit_result.free_preview.benchmark_context}</p>
-        <ul className="mt-4 list-disc space-y-2 pl-5 text-sm font-medium text-slate-800">
-          {audit_result.free_preview.top_2_gaps.map((g, idx) => <li key={idx}>{g}</li>)}
-        </ul>
+        {audit_result.free_preview.top_2_gaps.length > 0 ? (
+          <ul className="mt-4 list-disc space-y-2 pl-5 text-sm font-medium text-slate-800">
+            {audit_result.free_preview.top_2_gaps.map((g, idx) => <li key={idx}>{g}</li>)}
+          </ul>
+        ) : (
+          <p className="mt-4 text-sm font-medium text-emerald-800">
+            Every checked item was marked as present in writing on your quote.
+          </p>
+        )}
       </section>
 
       {!is_paid && (readOnly || audit.checkout_attempt || audit.stripe_session_id || audit.checkout_failed_intent) && (
@@ -67,6 +81,7 @@ export function Report({ audit, readOnly = false }: { audit: QuoteAuditRow; read
           <section className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm">
             <span className="rounded bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-900">{typed ? "Unlocked full report" : "Unlocked Full Audit"}</span>
             <h2 className="mt-3 text-xl font-bold text-slate-900">All Flagged Scope &amp; Change-Order Risks</h2>
+            {audit_result.paid_report.full_scope_gaps.length > 0 ? (
             <div className="mt-4 space-y-3">
               {audit_result.paid_report.full_scope_gaps.map((gap, idx) => (
                 <div key={idx} className="rounded-xl border border-slate-200 p-4">
@@ -78,6 +93,11 @@ export function Report({ audit, readOnly = false }: { audit: QuoteAuditRow; read
                 </div>
               ))}
             </div>
+            ) : (
+              <p className="mt-3 text-sm text-slate-700">
+                No missing checklist items were flagged from your answers. Use the verification questions and bid-comparison points below before signing.
+              </p>
+            )}
           </section>
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h2 className="text-xl font-bold text-slate-900">Contractor Verification Script (Ask Before Signing)</h2>

@@ -9,9 +9,9 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { parseEnv } from 'node:util'
+import * as nodeUtil from 'node:util'
 
-// The only settings sent to the host as secrets (AGENTS.md section 3).
+// The base settings sent to the host as secrets (AGENTS.md section 3).
 const RUNTIME = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'CRON_SECRET']
 // Public build-time settings that may stay in the bundle's env module.
 const PUBLIC = ['NEXT_PUBLIC_SITE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY',
@@ -26,6 +26,27 @@ function fail(message) {
   throw new Error(message)
 }
 
+function fallbackParseEnv(text) {
+  const out = {}
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line || line.startsWith('#')) continue
+    const clean = line.startsWith('export ') ? line.slice(7).trim() : line
+    const eq = clean.indexOf('=')
+    if (eq === -1) continue
+    const key = clean.slice(0, eq).trim()
+    let val = clean.slice(eq + 1).trim()
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1)
+    } else {
+      const hash = val.indexOf(' #')
+      if (hash !== -1) val = val.slice(0, hash).trim()
+    }
+    if (key) out[key] = val
+  }
+  return out
+}
+
 function readSettings() {
   let text
   try {
@@ -33,11 +54,20 @@ function readSettings() {
   } catch {
     fail('.env.local not found')
   }
-  return parseEnv(text)
+  return typeof nodeUtil.parseEnv === 'function' ? nodeUtil.parseEnv(text) : fallbackParseEnv(text)
+}
+
+function typedReportsRequested(env) {
+  const raw = env.ENABLE_TYPED_REPORTS ?? ''
+  if (raw === '' || raw.trim() === '') return false
+  if (raw !== 'true') fail('ENABLE_TYPED_REPORTS must be empty (off) or exactly true')
+  return true
 }
 
 function runtimeSettings(env) {
-  const missing = RUNTIME.filter(name => !env[name]?.trim())
+  const typedOn = typedReportsRequested(env)
+  const required = typedOn ? [...RUNTIME, 'SUPABASE_SERVICE_ROLE_KEY'] : RUNTIME
+  const missing = required.filter(name => !env[name]?.trim())
   if (missing.length) fail('Missing settings: ' + missing.join(', '))
   if (env.NEXT_PUBLIC_SITE_URL !== 'https://hvaccodecheck.com') fail('Wrong site URL')
   const switchedOn = OFF_THIS_RELEASE.filter(name => env[name]?.trim())
@@ -53,12 +83,18 @@ function runtimeSettings(env) {
   if (cron.length < 32 || /^auto-generate/i.test(cron)) {
     fail('CRON_SECRET must be a generated secret of at least 32 characters: openssl rand -hex 32')
   }
-  return Object.fromEntries(RUNTIME.map(name => [name, env[name]]))
+  const out = Object.fromEntries(RUNTIME.map(name => [name, env[name]]))
+  if (typedOn) {
+    out.ENABLE_TYPED_REPORTS = 'true'
+    out.SUPABASE_SERVICE_ROLE_KEY = env.SUPABASE_SERVICE_ROLE_KEY
+  }
+  return out
 }
 
 // OpenNext writes every value from the .env files into this module and the Worker
-// loads it into process.env. Keep only the public allow-list in every mode.
-async function sealEnvModule() {
+// loads it into process.env. Keep only the public allow-list (plus ENABLE_TYPED_REPORTS
+// when explicitly enabled) in every mode.
+async function sealEnvModule(allowTypedFlag) {
   const file = resolve(ENV_MODULE)
   let modes
   try {
@@ -66,18 +102,29 @@ async function sealEnvModule() {
   } catch {
     fail(ENV_MODULE + ' is missing or unreadable. The OpenNext output changed: review it before deploying.')
   }
+  const allowed = allowTypedFlag ? [...PUBLIC, 'ENABLE_TYPED_REPORTS'] : PUBLIC
   const removed = []
   let sealed = ''
   for (const [mode, values] of Object.entries(modes)) {
     const kept = {}
     for (const [name, value] of Object.entries(values ?? {})) {
-      if (PUBLIC.includes(name)) kept[name] = value
+      if (allowed.includes(name)) kept[name] = value
       else removed.push([name, value])
     }
     sealed += `export const ${mode} = ${JSON.stringify(kept)};\n`
   }
   writeFileSync(file, sealed)
   return removed
+}
+
+function walkFiles(dir) {
+  const results = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) results.push(...walkFiles(full))
+    else if (entry.isFile()) results.push(full)
+  }
+  return results
 }
 
 // A second, layout-independent check: no private value may appear anywhere in the bundle.
@@ -88,9 +135,7 @@ function scanBundle(settings) {
     needles.set(name + '=' + value.trim(), [name, Buffer.from(value.trim())])
   }
   const found = new Set()
-  for (const entry of readdirSync(BUNDLE, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile()) continue
-    const file = join(entry.parentPath, entry.name)
+  for (const file of walkFiles(BUNDLE)) {
     const bytes = readFileSync(file)
     for (const [name, needle] of needles.values()) if (bytes.includes(needle)) found.add(name + ' in ' + file)
   }
@@ -104,8 +149,10 @@ try {
   } else if (command === 'dotenv') {
     for (const [name, value] of Object.entries(runtimeSettings(readSettings()))) process.stdout.write(`${name}=${value}\n`)
   } else if (command === 'seal') {
-    const local = Object.entries(readSettings())
-    const removed = await sealEnvModule()
+    const env = readSettings()
+    const allowTypedFlag = typedReportsRequested(env)
+    const local = Object.entries(env)
+    const removed = await sealEnvModule(allowTypedFlag)
     // OpenNext also compiles .env and .env.<mode> files, so scan for what it removed as well.
     scanBundle([...local, ...removed])
     const names = [...new Set(removed.map(([name]) => name))].sort()

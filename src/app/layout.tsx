@@ -10,6 +10,12 @@ export const metadata: Metadata = {
   },
   description:
     "Decode Carrier, Trane, Goodman, Lennox, Rheem, and York HVAC control board error codes and audit contractor replacement quotes for hidden scope and warranty gaps.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    siteName: "HVACCodeCheck",
+    type: "website",
+    locale: "en_US",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -17,13 +23,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="flex min-h-screen flex-col">
         <header className="border-b border-slate-200 bg-white">
-          <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4">
             <Link href="/" className="text-lg font-extrabold tracking-tight text-slate-900">
               HVAC<span className="text-amber-600">CodeCheck</span>
             </Link>
-            <nav className="flex items-center gap-5 text-sm font-medium text-slate-700">
-              <Link href="/#brands" className="hover:text-slate-950">Error Codes</Link>
-              <Link href="/#costs" className="hover:text-slate-950">Regional Costs</Link>
+            <nav className="flex flex-wrap items-center gap-4 text-sm font-medium text-slate-700 sm:gap-5">
+              <Link href="/codes" className="hover:text-slate-950">Error Codes</Link>
+              <Link href="/costs" className="hover:text-slate-950">Regional Costs</Link>
               <Link href="/quote-check" className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-white hover:bg-slate-800">
                 Quote Checklist
               </Link>
@@ -34,6 +40,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <footer className="mt-16 border-t border-slate-200 bg-white py-8 text-xs text-slate-500">
           <div className="mx-auto max-w-5xl space-y-3 px-4">
             <div className="flex flex-wrap items-center gap-4 font-semibold text-slate-700">
+              <Link href="/codes" className="hover:underline">Error Code Directory</Link>
+              <Link href="/costs" className="hover:underline">Regional Cost Benchmarks</Link>
               <Link href="/privacy" className="hover:underline">Privacy Policy</Link>
               <Link href="/terms" className="hover:underline">Terms &amp; Safety Disclaimer</Link>
               <Link href="/disclosure" className="hover:underline">Affiliate &amp; Call Disclosure</Link>

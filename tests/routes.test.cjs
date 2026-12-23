@@ -1,6 +1,7 @@
 // Offline tests for the public routes, middleware and shared helpers.
 // Real modules are transpiled from src/ and run against a closed import map and a
 // synthetic environment: no Next bootstrap, dotenv, network or database.
+globalThis.File ??= require("node:buffer").File;
 const { test, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
@@ -107,6 +108,11 @@ const reportScreen = once(() => load("app/quote-check/report/[token]/Report.tsx"
 // Pages run against the real data library reading the bundled catalog (no Supabase settings).
 // Router links carry a marker so a test can tell them from plain anchors.
 const RouterLink = ({ href, className, children }) => createElement("a", { href, className, "data-router": "" }, children);
+const codeSearch = once(() => load("components/CodeSearch.tsx", {
+  react: require("react"), "react/jsx-runtime": require("react/jsx-runtime"),
+  "next/link": { __esModule: true, default: RouterLink },
+  get "@/lib/format"() { return format(); },
+}).CodeSearch);
 const page = (file, catalog = seed) => load(file, {
   "react/jsx-runtime": require("react/jsx-runtime"),
   "next/link": { __esModule: true, default: RouterLink },
@@ -115,6 +121,7 @@ const page = (file, catalog = seed) => load(file, {
   "@/components/PayPerCallBanner": { PayPerCallBanner: () => null },
   "@/components/QuoteChecklist": { QuoteChecklist: () => null },
   "@/components/QuoteAuditForm": { QuoteAuditForm: () => createElement("form", { "data-typed-form": "" }) },
+  "@/components/CodeSearch": { CodeSearch: (...args) => codeSearch()(...args) },
   "./globals.css": {},
   get "@/lib/format"() { return format(); },
 });
@@ -317,6 +324,17 @@ test("equipmentLabel names equipment the way a homeowner reads it", () => {
   for (const [type, want] of cases) assert.equal(equipmentLabel(type), want);
 });
 
+test("serviceLabel and severityBadgeMeta format human-readable labels", () => {
+  const { serviceLabel, serviceShortLabel, severityBadgeMeta } = format();
+  assert.equal(serviceLabel("ac-replacement"), "Central AC Replacement");
+  assert.equal(serviceLabel("furnace-replacement"), "Gas Furnace Replacement");
+  assert.equal(serviceLabel("heat-pump-install"), "Heat Pump Installation");
+  assert.equal(serviceShortLabel("ac-replacement"), "Central AC");
+  assert.equal(severityBadgeMeta("critical_safety").shortLabel, "Critical Safety");
+  assert.equal(severityBadgeMeta("pro_recommended").shortLabel, "Tech Recommended");
+  assert.equal(severityBadgeMeta("diy_safe").shortLabel, "DIY-Safe Check");
+});
+
 test("zipPrefixLabel marks every prefix as a range", () => {
   const { zipPrefixLabel } = format();
   assert.equal(zipPrefixLabel(["850", "852", "853"]), "850xx, 852xx, 853xx");
@@ -353,15 +371,54 @@ test("every city benchmark is prerendered", async () => {
   );
 });
 
-test("city page labels each ZIP prefix as a range", async () => {
-  const html = await render(CITY_PAGE, { service: "ac-replacement", state: "arizona", city: "phoenix" });
-  assert.ok(html.includes("ZIP Prefixes 850xx, 852xx, 853xx"), /ZIP Prefixes[^<]*/.exec(html)?.[0]);
+test("city page labels each ZIP prefix as a range and includes FAQPage JSON-LD and sibling benchmarks", async () => {
+  const html = await render(CITY_PAGE, { service: "furnace-replacement", state: "colorado", city: "colorado-springs" });
+  assert.ok(html.includes("ZIP Prefixes 808xx, 809xx"));
+  const [faq] = structuredData(html);
+  assert.equal(faq["@type"], "FAQPage");
+  assert.ok(html.includes('href="/costs"'), "breadcrumb links to /costs");
+  assert.ok(html.includes('href="/costs/ac-replacement/colorado/colorado-springs"'), "links to same-city AC benchmark");
+});
+
+test("homepage deduplicates city headings and showcases all six manufacturers in code search", async () => {
+  const html = renderToStaticMarkup(await page("app/page.tsx").default());
+  const h3s = [...html.matchAll(/<h3[^>]*>(.*?)<\/h3>/g)].map(m => m[1]);
+  assert.equal(new Set(h3s).size, h3s.length, "duplicate h3 headings on homepage: " + JSON.stringify(h3s));
+  assert.doesNotMatch(html, /type="checkbox"|type="file"/, "CodeSearch must add zero checkboxes or file inputs");
+  for (const brand of ["carrier", "trane", "goodman", "lennox", "rheem", "york"]) {
+    assert.match(html, new RegExp(`href="/codes/${brand}/`), `missing featured code for ${brand}`);
+  }
+});
+
+test("/codes and /costs directory pages render cleanly without upload or AI claims", async () => {
+  const codesHtml = renderToStaticMarkup(await page("app/codes/page.tsx").default());
+  assert.equal(structuredData(codesHtml)["@type"], "CollectionPage");
+  assert.equal((codesHtml.match(/href="\/codes\/[^/"]+\/[^/"]+"/g) || []).length, 60);
+  assert.doesNotMatch(codesHtml, /\/quote-check\/audit/);
+
+  const costsHtml = renderToStaticMarkup(await page("app/costs/page.tsx").default());
+  assert.equal(structuredData(costsHtml)["@type"], "CollectionPage");
+  assert.equal((costsHtml.match(/href="\/costs\/[^/"]+\/[^/"]+\/[^/"]+"/g) || []).length, 20);
+});
+
+test("typed report entry links appear on /quote-check and fault pages only when ENABLE_TYPED_REPORTS is true", async () => {
+  const checkOff = renderToStaticMarkup(page("app/quote-check/page.tsx").default());
+  assert.doesNotMatch(checkOff, /\/quote-check\/audit/);
+  const faultOff = await render(FAULT_PAGE, { brand: "carrier", codeSlug: "code-33" });
+  assert.doesNotMatch(faultOff, /\/quote-check\/audit/);
+
+  env.ENABLE_TYPED_REPORTS = "true";
+  const checkOn = renderToStaticMarkup(page("app/quote-check/page.tsx").default());
+  assert.match(checkOn, /href="\/quote-check\/audit"/);
+  const faultOn = await render(FAULT_PAGE, { brand: "carrier", codeSlug: "code-33" });
+  assert.match(faultOn, /href="\/quote-check\/audit"/);
 });
 
 test("fault code page names the equipment in plain words for search engines", async () => {
   const params = { brand: "trane", codeSlug: "err-126" };
   const metadata = await page(FAULT_PAGE).generateMetadata({ params: Promise.resolve(params) });
   assert.match(metadata.description, /^What Trane AC error Err 126 means/);
+  assert.equal(metadata.alternates.canonical, "/codes/trane/err-126");
   const [article, faq] = structuredData(await render(FAULT_PAGE, params));
   assert.equal(article.about, "Trane AC diagnostic code Err 126");
   assert.equal(faq.mainEntity[0].name, "What does Trane AC error Err 126 mean?");
@@ -770,4 +827,13 @@ test("an uploaded-quote report keeps its existing wording", () => {
   assert.match(html, /<button>default unlock label<\/button>/);
   assert.match(html, /blur-sm/);
   assert.match(html, />replacement</);
+});
+
+test("the sitemap includes /codes and /costs and excludes private report pages", async () => {
+  const urls = (await page("app/sitemap.ts").default()).map(entry => entry.url);
+  assert.ok(urls.length >= 80);
+  assert.ok(urls.length <= 90);
+  assert.ok(urls.includes("https://hvaccodecheck.com/codes"));
+  assert.ok(urls.includes("https://hvaccodecheck.com/costs"));
+  for (const url of urls) assert.doesNotMatch(url, /\/quote-check\/|\/api\//);
 });

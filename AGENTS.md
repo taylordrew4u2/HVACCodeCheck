@@ -11,7 +11,7 @@
 > - **NEVER** attach paid add-ons (no Fly Managed Postgres [$4/mo], no Fly Dedicated IPv4 [$2/mo], no Fly Volumes, no Cloudflare Workers Paid [$5/mo], no Supabase Pro [$25/mo]).
 > - **NEVER** enable billing, a paid plan or a trial to work around a quota error.
 
-> **CURRENT RELEASE SCOPE:** The public catalog (fault codes, city cost pages, legal pages, sitemap) and the nine-item browser quote checklist. **Quote uploads, Stripe checkout, call tracking and report creation stay OFF.** Turning any of them on is a separate change that needs the owner's explicit approval and its own review (see Phase 5).
+> **CURRENT RELEASE SCOPE:** The public catalog (`/codes`, `/costs`, fault codes, city cost pages, legal pages, sitemap) and the nine-item browser quote checklist. **Quote uploads, Stripe checkout, call tracking and report creation stay OFF by default.** Turning any of them on is a separate change that needs the owner's explicit approval and its own review (see Phase 5).
 
 ---
 
@@ -34,7 +34,7 @@
 | **Hosting (Path B — Container Alternative)** | **Fly.io Free Plan** | **$5/mo permanent org usage credit** (requires card-verified personal org; unverified orgs only get a 7-day $1 trial — abort if unverified!) | `$5/mo` credit is shared across ALL apps in the user's Fly org and has **no hard spend cap**. Keep `min_machines_running = 0`, `auto_stop_machines = "stop"`, 1 `shared-cpu-1x` 512MB Machine, `--shared` IPv4 only, 0 Volumes, 0 Fly Postgres. The Fly GitHub workflow is disabled. |
 | **Database & Storage** | **Supabase Free Plan** | **$0/mo** (no trial), 500 MB Postgres, 1 GB Storage, 5 GB egress + 5 GB cached egress, max 2 active free projects | Verify active free project count <= 2. Use the existing free project. The keepalive/backup workflow runs only when the repository variable `ENABLE_HVAC_BACKUP` is `true`; it stores public tables only, for 30 days. |
 | **Multimodal AI** | **Google AI Studio (`gemini-2.5-flash`)** | **$0/mo Free Usage Tier** | **Inactive in this release** (`ENABLE_QUOTE_UPLOADS` off). Never send personal estimates to unpaid Gemini. Enabling uploads needs a separate privacy and provider review. If ever enabled, create the key ONLY at `https://aistudio.google.com/apikey` on a project with **NO Google Cloud Billing account linked**. |
-| **CI/CD & Backups** | **GitHub Free + GitHub Actions** | **$0/mo**, private repos, 2,000 Actions minutes/month | `cloudflare-deploy.yml` is a **manual dry-run build check only — pushes do not deploy**. Keep Actions spending disabled; check the remaining free allowance before enabling the backup workflow. |
+| **CI/CD & Backups** | **GitHub Free + GitHub Actions** | **$0/mo**, unlimited public-repo Actions minutes (2,000/month on private repos) | `cloudflare-deploy.yml` runs a **dry-run build & test check only** on PRs to `main` and manual dispatch — **pushes do not deploy**. Keep Actions spending disabled; check the remaining free allowance before enabling the backup workflow on private repos. |
 | **Checkout** | **Stripe Standard** | **$0/mo** (no monthly fee; 2.9% + $0.30 deducted only when a report sells) | **Inactive in this release** (`ENABLE_STRIPE_PAYMENTS` off). Hosted Checkout + `/api/webhooks/stripe`. Enabling follows Phase 5 and `tests/checkout.md` exactly. No paid Radar/Billing. |
 | **Pay-Per-Call** | **Marketcall Publisher (or Service Direct Easy Earn)** | **$0/mo** (built-in `mc-calltracking.js` DNI script for affiliates) | **Inactive in this release.** Never sign up for Ringba, TrackDrive, or CallRail trials. |
 
@@ -146,7 +146,7 @@ npm run verify -- http://127.0.0.1:3000
 - **Verification Gate 2:** every command passes and every local check prints `[PASS]` before any cloud deployment.
 
 ### Phase 3: GitHub Repository & Backup Workflow
-- The private repository already exists (`origin`). **Do not run `gh repo create`.** Only if no remote exists, ask the owner before creating one:
+- The repository already exists (`origin`). **Do not run `gh repo create`.** Only if no remote exists, ask the owner before creating one:
 ```bash
 gh repo create hvaccodecheck --private --source=. --remote=origin --push
 ```
@@ -169,11 +169,11 @@ CONFIRMED_WORKERS_FREE=1 npm run deploy:cf
 **What `scripts/deploy_cloudflare_free.sh` does:**
 1. Refuses to run unless `CONFIRMED_WORKERS_FREE=1`.
 2. Refuses an uncommitted tree, or a copy that is not a git checkout. `ALLOW_UNCOMMITTED_DEPLOY=1` overrides this only for changes the owner has approved exactly (Section 0, rule 2).
-3. Reads `.env.local`, requires `NEXT_PUBLIC_SUPABASE_URL` (https), `NEXT_PUBLIC_SUPABASE_ANON_KEY`, a generated `CRON_SECRET` of at least 32 characters and `NEXT_PUBLIC_SITE_URL=https://hvaccodecheck.com`, refuses call-tracking IDs, and writes only those three secrets to a private temp file that is deleted on exit.
+3. Reads `.env.local`, requires `NEXT_PUBLIC_SUPABASE_URL` (https), `NEXT_PUBLIC_SUPABASE_ANON_KEY`, a generated `CRON_SECRET` of at least 32 characters and `NEXT_PUBLIC_SITE_URL=https://hvaccodecheck.com`, refuses call-tracking IDs, and writes only the approved runtime secrets to a private temp file that is deleted on exit.
 4. Runs `tsc --noEmit`, `npm test`, `npm run build` and `npm run build:cf`.
 5. Copies the prerendered pages into the Worker's assets with `opennextjs-cloudflare populateCache remote`. `wrangler deploy` alone would ship the read-only cache empty, and every page would be rendered again on each request.
 6. Seals the bundle with `scripts/release_env.mjs seal` (Section 3): private settings are removed from it and the deploy stops if one is still found.
-7. Runs `wrangler deploy --dry-run`, then `wrangler deploy` with the `hvaccodecheck` profile and only those three secrets.
+7. Runs `wrangler deploy --dry-run`, then `wrangler deploy` with the `hvaccodecheck` profile and only the approved runtime secrets.
 8. Binds `hvaccodecheck.com` and `www.hvaccodecheck.com` as Custom Domains from `wrangler.jsonc` (Universal SSL).
 9. Runs `scripts/verify_deployment.sh https://hvaccodecheck.com`.
 
@@ -185,17 +185,18 @@ CONFIRMED_FLY_FREE=1 ./scripts/deploy_fly_free.sh hvaccodecheck hvaccodecheck
 ```
 **Guardrails enforced by `scripts/deploy_fly_free.sh`:**
 1. Refuses to run unless `CONFIRMED_FLY_FREE=1`. Set it only after confirming the Section 2 conditions: a card-verified org, no trial, and unused monthly credit. Also refuses an uncommitted tree.
-2. Confirms `fly.toml` enforces `min_machines_running = 0`, `auto_stop_machines = "stop"`, `memory = "512mb"`, and zero `[mounts]` volumes, before it creates anything on Fly.
+2. Confirms `fly.toml` enforces `min_machines_running = 0`, `auto_stop_machines = "stop"`, `memory = "512mb"`, and zero `[mounts]` volumes, before it creates anything on Fly. It compares values, so the single quotes that Fly's own tooling writes are accepted. Every place that sets one of these must carry that value; a commented-out line does not count.
 3. Lists existing apps in the personal Fly org (`fly apps list`), because every app shares the `$5/mo` allowance.
 4. Allocates ONLY `--shared` IPv4 (`$0`) and Anycast IPv6 (`$0`) — **never** dedicated IPv4 (`$2/mo`).
-5. Imports only the three current-release runtime settings as Fly secrets, never the whole `.env.local`. Passes the two public Supabase settings as build args so the image prerenders the catalog from the database.
+5. Imports only the current-release runtime settings as Fly secrets, never the whole `.env.local`. Passes the two public Supabase settings as build args so the image prerenders the catalog from the database.
 6. Targets the app with `-a` and does not rewrite `fly.toml`.
 7. Builds remotely (`DOCKER_BUILD=1` enabling `output: "standalone"`) and issues free Let's Encrypt certs for both hostnames.
 8. Prints the Cloudflare DNS records to add, with the proxy set to **DNS Only (Grey Cloud)** until `fly certs check hvaccodecheck.com` reports `Issued`.
 
 ### Phase 5: Monetization & Search Console
 1. **Google Search Console ($0/mo):** add the domain property `hvaccodecheck.com` (verified through Cloudflare DNS) and submit `https://hvaccodecheck.com/sitemap.xml`.
-2. **Stripe — OFF in this release.** Enable only with the owner's explicit approval, in this order:
+2. **Typed Quote Scope Reports (No-AI, No-Upload) — OFF by default (`ENABLE_TYPED_REPORTS`).** Enable only with the owner's explicit approval after Phase 1 migrations (at minimum `20261222_checkout_isolation.sql` defining `lookup_private_audit`) are applied to Supabase, by setting `ENABLE_TYPED_REPORTS=true` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` and redeploying via `npm run deploy:cf`. Free report summaries work while `ENABLE_STRIPE_PAYMENTS` remains off.
+3. **Stripe — OFF in this release.** Enable only with the owner's explicit approval, in this order:
    1. Finish and commit the checkout code; `node --test tests/checkout.test.cjs` passes.
    2. Rehearse and apply the `supabase/migrations/` files (Phase 1) and verify the PostgREST schema cache.
    3. Verify the intended direct account and mode independently. In Stripe -> Workbench -> Webhooks, create a **snapshot** event destination for **Your account** at `https://hvaccodecheck.com/api/webhooks/stripe` subscribed to **all three** events:
@@ -207,23 +208,24 @@ CONFIRMED_FLY_FREE=1 ./scripts/deploy_fly_free.sh hvaccodecheck hvaccodecheck
    4. Enroll the webhook and API pins (`tests/checkout.md`), then extend the release script, with owner review, to pass the Section 3 Stripe settings.
    5. Deploy with `ENABLE_STRIPE_PAYMENTS` still off. Confirm the webhook accepts a signed test delivery in test mode.
    6. Switch `ENABLE_STRIPE_PAYMENTS=true` only after reconciliation is complete and the owner approves.
-3. **Marketcall — OFF in this release.** When approved: join a US Residential HVAC inbound call offer, add `hvaccodecheck.com` under *Call Tracking -> Sites* (DOM selector `a.hvac-dni-phone`), set the server postback to `https://hvaccodecheck.com/api/webhooks/call-postback?token=<CALL_POSTBACK_SECRET>&subid={subid}&payout={payout}&status={status}`, then, with owner review, extend `scripts/release_env.mjs` to allow the two `NEXT_PUBLIC_MC_*` IDs and to send `CALL_POSTBACK_SECRET` and `SUPABASE_SERVICE_ROLE_KEY` as runtime secrets, set the IDs and redeploy. The postback answers `401` without its secret, `503` without the service-role key and `400` for a payout that is not a dollar amount.
+4. **Marketcall — OFF in this release.** When approved: join a US Residential HVAC inbound call offer, add `hvaccodecheck.com` under *Call Tracking -> Sites* (DOM selector `a.hvac-dni-phone`), set the server postback to `https://hvaccodecheck.com/api/webhooks/call-postback?token=<CALL_POSTBACK_SECRET>&subid={subid}&payout={payout}&status={status}`, then, with owner review, extend `scripts/release_env.mjs` to allow the two `NEXT_PUBLIC_MC_*` IDs and to send `CALL_POSTBACK_SECRET` and `SUPABASE_SERVICE_ROLE_KEY` as runtime secrets, set the IDs and redeploy. The postback answers `401` without its secret, `503` without the service-role key and `400` for a payout that is not a dollar amount.
 
 ### Phase 6: Post-Deploy Verification Suite
 ```bash
 npm run verify -- https://hvaccodecheck.com
 ```
-Do **not** report completion until all 10 checks print `[PASS]`:
-1. `homepage` — `GET /` returns `200` and contains `HVACCodeCheck`.
-2. `database` — `GET /api/health` returns `200` with `"dbConnected":true`.
-3. `carrier` — `/codes/carrier/code-33` contains `FAQPage` and `TechArticle` JSON-LD.
-4. `trane` — `/codes/trane/5-blinks` shows `Critical Safety Lockout` and `Immediate Precautions` and hides DIY checks.
-5. `phoenix` — `/costs/ac-replacement/arizona/phoenix` contains `$7,800`.
-6. `sitemap` — `/sitemap.xml` has >= 80 unique paths, all on `https://hvaccodecheck.com`.
-7. `legal` — `/privacy`, `/terms` and `/disclosure` return `200`.
-8. `redirect` — `https://www.hvaccodecheck.com` returns `308` to `https://hvaccodecheck.com/`.
-9. `checklists` — `/`, `/quote-check` and >= 20 city pages each show the nine-item checklist, scope score and Clear button, with no upload field or AI-analysis claim.
-10. `faultChecklists` — >= 60 fault pages each link to the `/quote-check` checklist with no upload field.
+Do **not** report completion until all 11 checks print `[PASS]`:
+1. `homepage` — `GET /` returns `200`, contains `HVACCodeCheck`, and sets `X-Content-Type-Options: nosniff` and `X-Frame-Options: DENY`.
+2. `directories` — `GET /codes` and `GET /costs` return `200` with no upload field or AI-analysis claim.
+3. `database` — `GET /api/health` returns `200` with `"dbConnected":true`.
+4. `carrier` — `/codes/carrier/code-33` contains `FAQPage` and `TechArticle` JSON-LD.
+5. `trane` — `/codes/trane/5-blinks` shows `Critical Safety Lockout` and `Immediate Precautions` and hides DIY checks.
+6. `phoenix` — `/costs/ac-replacement/arizona/phoenix` contains `$7,800`.
+7. `sitemap` — `/sitemap.xml` has >= 80 unique paths (including `/codes` and `/costs`), all on `https://hvaccodecheck.com`.
+8. `legal` — `/privacy`, `/terms` and `/disclosure` return `200`.
+9. `redirect` — `https://www.hvaccodecheck.com` returns `308` to `https://hvaccodecheck.com/`.
+10. `checklists` — `/`, `/quote-check` and >= 20 city pages each show the nine-item checklist, scope score, disabled Print button, and Clear button, with no upload field or AI-analysis claim.
+11. `faultChecklists` — >= 60 fault pages each link to the `/quote-check` checklist with no upload field.
 
 ---
 

@@ -29,6 +29,10 @@ npm run build:cf
 npx --no-install opennextjs-cloudflare populateCache remote
 # OpenNext copies every .env.local value into the bundle. Keep only the public ones.
 node scripts/release_env.mjs seal
-node_modules/.bin/wrangler deploy --profile hvaccodecheck --dry-run --minify
-node_modules/.bin/wrangler deploy --profile hvaccodecheck --minify --secrets-file "$tmp/runtime.json"
+wrangler_auth=()
+if [[ -z "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+  wrangler_auth=(--profile hvaccodecheck)
+fi
+node_modules/.bin/wrangler deploy "${wrangler_auth[@]}" --dry-run --minify
+node_modules/.bin/wrangler deploy "${wrangler_auth[@]}" --minify --secrets-file "$tmp/runtime.json"
 bash scripts/verify_deployment.sh https://hvaccodecheck.com

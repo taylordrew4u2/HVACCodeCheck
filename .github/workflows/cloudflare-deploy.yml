@@ -1,11 +1,22 @@
 name: Cloudflare Workers build verification
 on:
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
+    inputs:
+      deploy_live:
+        description: "Deploy sealed build live to Cloudflare Workers Free (requires CLOUDFLARE_API_TOKEN)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
+
 jobs:
   build:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.deploy_live != true }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -21,3 +32,36 @@ jobs:
       - run: npm run build:cf
       - run: npx opennextjs-cloudflare populateCache remote
       - run: npx wrangler deploy --dry-run --minify
+
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_live == true && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: hvaccodecheck-production-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+      - name: Prepare private .env.local and deploy sealed Cloudflare Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          [[ -n "${CLOUDFLARE_API_TOKEN}" ]] || { echo "Missing CLOUDFLARE_API_TOKEN repository secret."; exit 1; }
+          umask 077
+          trap 'rm -f .env.local' EXIT
+          {
+            printf 'NEXT_PUBLIC_SITE_URL=https://hvaccodecheck.com\n'
+            printf 'NEXT_PUBLIC_SUPABASE_URL=%s\n' "${SUPABASE_URL}"
+            printf 'NEXT_PUBLIC_SUPABASE_ANON_KEY=%s\n' "${SUPABASE_ANON_KEY}"
+            printf 'CRON_SECRET=%s\n' "${CRON_SECRET}"
+          } > .env.local
+          CONFIRMED_WORKERS_FREE=1 ./scripts/deploy_cloudflare_free.sh

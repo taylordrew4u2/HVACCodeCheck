@@ -143,6 +143,31 @@ test("cloudflare deploy sends three runtime secrets and keeps private settings o
   assert.equal(result.calls.at(-1), "verify https://hvaccodecheck.com");
 });
 
+test("cloudflare deploy forwards typed report runtime secrets when ENABLE_TYPED_REPORTS=true while keeping service key out of bundle", t => {
+  const root = fixture(t, { settings: { ENABLE_TYPED_REPORTS: "true" } });
+  const result = cloudflare(root);
+  assert.equal(result.status, 0, result.output);
+  assert.deepEqual(JSON.parse(read(root, "sent-secrets.json")), {
+    ...RUNTIME,
+    ENABLE_TYPED_REPORTS: "true",
+    SUPABASE_SERVICE_ROLE_KEY: PRIVATE.SUPABASE_SERVICE_ROLE_KEY,
+  });
+  const uploaded = read(root, "uploaded-env.mjs");
+  assert.ok(!uploaded.includes(PRIVATE.SUPABASE_SERVICE_ROLE_KEY), "service role key leaked into bundle");
+  assert.ok(uploaded.includes('"ENABLE_TYPED_REPORTS":"true"'), "ENABLE_TYPED_REPORTS flag kept in env module");
+});
+
+test("cloudflare deploy refuses ENABLE_TYPED_REPORTS when non-boolean or missing service role key", t => {
+  for (const bad of ["1", "TRUE", "false"]) {
+    const res = cloudflare(fixture(t, { settings: { ENABLE_TYPED_REPORTS: bad } }));
+    assert.notEqual(res.status, 0, bad);
+    assert.match(res.output, /ENABLE_TYPED_REPORTS/);
+  }
+  const missingKey = cloudflare(fixture(t, { settings: { ENABLE_TYPED_REPORTS: "true", SUPABASE_SERVICE_ROLE_KEY: "" } }));
+  assert.notEqual(missingKey.status, 0);
+  assert.match(missingKey.output, /SUPABASE_SERVICE_ROLE_KEY/);
+});
+
 test("cloudflare deploy uploads the prerendered pages with the Worker", t => {
   const root = fixture(t);
   const result = cloudflare(root);
@@ -279,6 +304,55 @@ test("fly deploy refuses a config that keeps machines running or adds memory", t
     assert.notEqual(result.status, 0);
     assert.deepEqual(started(result.calls, "fly deploy"), []);
     assert.deepEqual(started(result.calls, "fly secrets"), []);
+  }
+});
+
+// flyctl and the Fly dashboard rewrite fly.toml with single-quoted strings.
+const singleQuoted = text => text.replaceAll('"', "'");
+const refusedNaming = (result, setting) => {
+  assert.notEqual(result.status, 0);
+  assert.deepEqual(started(result.calls, "fly deploy"), []);
+  assert.deepEqual(started(result.calls, "fly secrets"), []);
+  assert.match(result.output, new RegExp(setting), "the message should name " + setting + ": " + result.output);
+};
+
+test("fly deploy accepts a fly.toml that Fly's own tooling rewrote with single quotes", t => {
+  const original = fs.readFileSync(path.join(repo, "fly.toml"), "utf8");
+  const flyToml = singleQuoted(original);
+  assert.notEqual(flyToml, original);
+  const result = fly(fixture(t, { flyToml }));
+  assert.equal(result.status, 0, result.output);
+  assert.equal(started(result.calls, "fly deploy").length, 1);
+});
+
+test("fly deploy refuses costly values in a single-quoted fly.toml and names the setting", t => {
+  const original = singleQuoted(fs.readFileSync(path.join(repo, "fly.toml"), "utf8"));
+  const variants = {
+    auto_stop_machines: original.replace("auto_stop_machines = 'stop'", "auto_stop_machines = 'off'"),
+    memory: original.replace("memory = '512mb'", "memory = '2gb'"),
+    min_machines_running: original.replace("min_machines_running = 0", "min_machines_running = 1"),
+  };
+  for (const [setting, flyToml] of Object.entries(variants)) {
+    assert.notEqual(flyToml, original);
+    refusedNaming(fly(fixture(t, { flyToml })), setting);
+  }
+});
+
+test("fly deploy refuses a costly value even when the free one is also in the file", t => {
+  const original = fs.readFileSync(path.join(repo, "fly.toml"), "utf8");
+  const variants = [
+    // The old line kept as a comment above the new value.
+    ["memory", original.replace('memory = "512mb"', '# memory = "512mb"\n  memory = "2gb"')],
+    // The old value mentioned in a trailing comment.
+    ["min_machines_running", original.replace("min_machines_running = 0", "min_machines_running = 1 # was min_machines_running = 0")],
+    // A second machine group with more memory than the first.
+    ["memory", original + '\n[[vm]]\n  size = "shared-cpu-1x"\n  memory = "2gb"\n  processes = ["worker"]\n'],
+    // The same, written as an inline table.
+    ["memory", original + "\nvm = [{ size = 'shared-cpu-1x', memory = '2gb' }]\n"],
+  ];
+  for (const [setting, flyToml] of variants) {
+    assert.notEqual(flyToml, original);
+    refusedNaming(fly(fixture(t, { flyToml })), setting);
   }
 });
 
