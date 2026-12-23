@@ -42,13 +42,13 @@ export function PayPerCallBanner({ pageSubId, severity }: { pageSubId: string; s
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <span className={`inline-block rounded px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide ${isCritical ? "bg-red-500/30 text-red-200" : "bg-emerald-500/20 text-emerald-300"}`}>
-            {isCritical ? "Safety Lockout Alert" : "Live Technician Dispatch"}
+            {isCritical ? "Safety Lockout Alert" : "Residential HVAC service"}
           </span>
           <h3 className="mt-2 text-lg font-bold">
-            {isCritical ? "Safety circuit tripped — connect with a licensed HVAC technician" : "Need hands-on diagnosis? Speak with an available local HVAC tech"}
+            {isCritical ? "Safety circuit tripped? Ask about professional HVAC service" : "Need HVAC service for your home?"}
           </h3>
           <p className="mt-1 text-xs text-slate-300">
-            Independent diagnostic reference. Calls connect to a third-party residential HVAC service partner; compensation may be received for qualified calls.
+            Homeowners can call to request new service. Availability varies by ZIP code and time. Calls go to a third-party service partner. We may earn a referral fee for qualifying calls.
           </p>
         </div>
         <a href={`tel:${fallbackPhone}`} className="hvac-dni-phone inline-flex shrink-0 items-center justify-center rounded-lg bg-emerald-500 px-5 py-3 text-base font-bold text-slate-950 shadow hover:bg-emerald-400">
