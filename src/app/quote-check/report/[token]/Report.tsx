@@ -1,3 +1,4 @@
+import { ReportActions } from "@/components/ReportActions";
 import { canPurchase, newCheckoutsEnabled, priceCents } from "@/lib/checkout";
 import type { QuoteAuditRow } from "@/lib/types";
 import { PaymentStatus } from "./PaymentStatus";
@@ -31,6 +32,7 @@ export function Report({ audit, readOnly = false }: { audit: QuoteAuditRow; read
           <a href="/codes" className="hover:text-slate-900">Error code lookup &rarr;</a>
         </div>
       </nav>
+      <ReportActions allowBookmark={!readOnly} />
 
       <header className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -118,7 +120,7 @@ export function Report({ audit, readOnly = false }: { audit: QuoteAuditRow; read
       ) : !canPurchase(audit.expires_at) ? (
         <p>Checkout is closed for this report. Your summary remains available.</p>
       ) : offer !== null ? (
-        <section className="rounded-2xl border-2 border-amber-300 bg-white p-6 shadow-md">
+        <section className="print:hidden rounded-2xl border-2 border-amber-300 bg-white p-6 shadow-md">
           <h2 className="text-xl font-extrabold text-slate-950">{typed ? "Unlock the full report and contractor questions" : "Unlock Full Line-by-Line Scope Audit & Contractor Interrogation Script"}</h2>
           <p className="mt-2 text-sm text-slate-600">
             One-time ${(offer / 100).toFixed(2)} unlock via Stripe. Keep your original private report link. {typed ? typedOffer : `Includes all ${audit.score_deductions.length} flagged scope deductions, 6–8 pointed contractor verification questions, warranty registration traps, and an apples-to-apples second-bid checklist.`}

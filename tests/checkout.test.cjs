@@ -97,6 +97,7 @@ class MockStripe {
 // Run the actual handlers with a closed module map and a synthetic environment.
 const imports = {
   "next/navigation": { notFound: () => { throw new Error("NOT_FOUND"); } },
+  "@/components/ReportActions": {ReportActions: () => null},
   "./PaymentStatus": {PaymentStatus: () => "synthetic status button"},
   "./UnlockButton": { UnlockButton: () => "synthetic buy button" },
   crypto: require("node:crypto"), "@/lib/gemini": {}, "@/lib/scorer": {}, "@/lib/quote-input": {},

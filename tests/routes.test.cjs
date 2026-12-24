@@ -95,9 +95,17 @@ const auditForm = once(() => load("components/QuoteAuditForm.tsx", {
   react: require("react"), "react/jsx-runtime": require("react/jsx-runtime"),
   "next/navigation": { useRouter: () => ({ push() {} }) }, get "@/lib/checklist"() { return checklist(); },
 }).QuoteAuditForm);
+const componentImports = {
+  react: require("react"), "react/jsx-runtime": require("react/jsx-runtime"),
+  "next/link": require("next/link"), get "@/lib/format"() { return format(); },
+};
+const reportActions = load("components/ReportActions.tsx", componentImports);
+const costFinder = load("components/CostFinder.tsx", componentImports);
+
 const reportScreen = once(() => load("app/quote-check/report/[token]/Report.tsx", {
   "react/jsx-runtime": require("react/jsx-runtime"),
   "@/lib/checkout": { canPurchase: () => true, newCheckoutsEnabled: () => true, priceCents: () => 1500 },
+  "@/components/ReportActions": reportActions,
   "./PaymentStatus": { PaymentStatus: () => null },
   "./UnlockButton": { UnlockButton: ({ label }) => createElement("button", null, label ?? "default unlock label") },
 }).Report);
@@ -115,6 +123,7 @@ const page = (file, catalog = seed) => load(file, {
   "next/link": { __esModule: true, default: RouterLink },
   "next/navigation": { notFound() { throw new Error("not found"); } },
   "@/lib/supabase": load("lib/supabase.ts", { "@supabase/supabase-js": require("@supabase/supabase-js"), "./seed-fallback.json": catalog }),
+  "@/components/CostFinder": costFinder,
   "@/components/QuoteChecklist": { QuoteChecklist: () => null },
   "@/components/QuoteAuditForm": { QuoteAuditForm: () => createElement("form", { "data-typed-form": "" }) },
   "@/components/CodeSearch": { CodeSearch: (...args) => codeSearch()(...args) },
@@ -796,4 +805,51 @@ test("city cost benchmark page renders typed report CTA only when ENABLE_TYPED_R
   assert.match(onHtml, /href="\/quote-check\/audit"/);
   assert.equal((onHtml.match(/type="checkbox"/g) || []).length, 0, "CTA adds zero extra checkboxes");
   assert.doesNotMatch(onHtml, /type="file"|\bupload\b|\bAI[- ]/i);
+});
+
+test("brand collection data lists each code and the report link follows its feature flag", async () => {
+  for (const brand of new Set(seed.fault_codes.map(code => code.brand))) {
+    env.ENABLE_TYPED_REPORTS = "false";
+    const hub = "app/codes/[brand]/page.tsx";
+    const html = await render(hub, { brand });
+    const collection = structuredData(html);
+    assert.equal(collection["@type"], "CollectionPage");
+    const paths = collection.mainEntity.itemListElement.map(item => new URL(item.url).pathname);
+    assert.deepEqual(paths.sort(), seed.fault_codes.filter(code => code.brand === brand)
+      .map(code => `/codes/${brand}/${code.code_slug}`).sort());
+    assert.match(html, /href="\/quote-check"/);
+    assert.doesNotMatch(html, /href="\/quote-check\/audit"/);
+    env.ENABLE_TYPED_REPORTS = "true";
+    assert.match(await render(hub, { brand }), /href="\/quote-check\/audit"/);
+  }
+});
+
+test("cost finder matches ZIP prefixes and compares each quote to the local installed range", () => {
+  const city = seed.city_cost_benchmarks[0];
+  const zip = city.zip_prefixes[0] + "01";
+  function results(inputZip, quote) {
+    const fields = [inputZip, quote];
+    const { CostFinder } = load("components/CostFinder.tsx", {
+      ...componentImports, react: { useState: () => [fields.shift(), () => {}] },
+    });
+    return renderToStaticMarkup(createElement(CostFinder, { cities: [city] }));
+  }
+  assert.match(results("12", ""), /five-digit/);
+  assert.match(results("00000", ""), /No published benchmark/);
+  assert.match(results(zip, ""), new RegExp(city.city_display));
+  assert.doesNotMatch(results(zip, ""), /Your quote is/);
+  assert.match(results(zip, "-1"), /greater than zero/);
+  for (const [amount, expected] of [[city.range_low_usd - 1, "below"], [city.range_low_usd, "within"],
+    [city.range_high_usd, "within"], [city.range_high_usd + 1, "above"]]) {
+    assert.match(results(zip, String(amount)), new RegExp(`Your quote is ${expected}`));
+  }
+});
+
+test("printing is available on both report views and only the private report offers bookmarking", () => {
+  for (const allowBookmark of [true, false]) {
+    const html = renderToStaticMarkup(createElement(reportActions.ReportActions, { allowBookmark }));
+    assert.match(html, /Print \/ Save PDF/);
+    assert.match(html, /print:hidden/);
+    assert.equal(html.includes("Copy private report link"), allowBookmark);
+  }
 });
