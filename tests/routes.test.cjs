@@ -78,9 +78,6 @@ const synthesis = {
 const health = once(() => load("app/api/health/route.ts", {
   "next/server": next, "@/lib/supabase": supabase, get "@/lib/secrets"() { return secrets(); },
 }).GET);
-const postback = once(() => load("app/api/webhooks/call-postback/route.ts", {
-  "next/server": next, "@/lib/supabase": supabase, get "@/lib/secrets"() { return secrets(); },
-}).GET);
 const audit = once(() => load("app/api/audit/route.ts", {
   crypto: require("node:crypto"), "next/server": next, "@/lib/supabase": supabase, "@/lib/scorer": load("lib/scorer.ts"),
   "@/lib/gemini": {
@@ -118,7 +115,6 @@ const page = (file, catalog = seed) => load(file, {
   "next/link": { __esModule: true, default: RouterLink },
   "next/navigation": { notFound() { throw new Error("not found"); } },
   "@/lib/supabase": load("lib/supabase.ts", { "@supabase/supabase-js": require("@supabase/supabase-js"), "./seed-fallback.json": catalog }),
-  "@/components/PayPerCallBanner": { PayPerCallBanner: () => null },
   "@/components/QuoteChecklist": { QuoteChecklist: () => null },
   "@/components/QuoteAuditForm": { QuoteAuditForm: () => createElement("form", { "data-typed-form": "" }) },
   "@/components/CodeSearch": { CodeSearch: (...args) => codeSearch()(...args) },
@@ -140,7 +136,7 @@ function upload(fields) {
 const uploadsOn = () => Object.assign(env, { ENABLE_QUOTE_UPLOADS: "true", GEMINI_API_KEY: "synthetic", SUPABASE_SERVICE_ROLE_KEY: "synthetic" });
 
 beforeEach(() => {
-  env = { CRON_SECRET: "c0ffee00".repeat(8), CALL_POSTBACK_SECRET: "ca11back".repeat(8) };
+  env = { CRON_SECRET: "c0ffee00".repeat(8) };
   logs = []; adminUses = 0; rows = []; insertError = null;
   storage = { files: [], removed: [] };
   model = { extractions: 0, synthesis: null, benchmarkZip: undefined };
@@ -191,54 +187,6 @@ test("health answers normally when the service role is absent", async () => {
   const body = await res.json();
   assert.equal(body.dbConnected, true);
   assert.equal(body.purgedFiles, 0);
-});
-
-test("postback is refused when no secret is configured", async () => {
-  delete env.CALL_POSTBACK_SECRET;
-  env.SUPABASE_SERVICE_ROLE_KEY = "synthetic";
-  for (const request of [get("/api/webhooks/call-postback?token="), get("/api/webhooks/call-postback", { "x-postback-secret": "undefined" })]) {
-    assert.equal((await postback()(request)).status, 401);
-  }
-  assert.equal(adminUses, 0);
-});
-
-test("postback with the configured secret records the conversion", async () => {
-  env.SUPABASE_SERVICE_ROLE_KEY = "synthetic";
-  const res = await postback()(get("/api/webhooks/call-postback?subid=carrier_code-33&status=approved&payout=12.50", { "x-postback-secret": env.CALL_POSTBACK_SECRET }));
-  assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { logged: true });
-  assert.deepEqual(rows, [{ table: "call_conversions", row: { network: "marketcall", subid: "carrier_code-33", payout_usd: 12.5, call_status: "approved" } }]);
-});
-
-test("postback does not echo database errors", async () => {
-  env.SUPABASE_SERVICE_ROLE_KEY = "synthetic";
-  insertError = { code: "23505", message: 'duplicate key value violates unique constraint "internal_detail"' };
-  const res = await postback()(get("/api/webhooks/call-postback?token=" + env.CALL_POSTBACK_SECRET));
-  assert.equal(res.status, 500);
-  assert.doesNotMatch(await res.text(), /internal_detail|duplicate key/);
-});
-
-test("postback answers 503 when the service role is not configured", async () => {
-  const res = await postback()(get("/api/webhooks/call-postback?token=" + env.CALL_POSTBACK_SECRET));
-  assert.equal(res.status, 503);
-  assert.doesNotMatch(await res.text(), /SERVICE_ROLE/);
-});
-
-test("postback bounds the text it stores", async () => {
-  env.SUPABASE_SERVICE_ROLE_KEY = "synthetic";
-  const query = new URLSearchParams({ token: env.CALL_POSTBACK_SECRET, network: "n".repeat(300), subid: "s".repeat(5000), status: "t".repeat(300) });
-  assert.equal((await postback()(get("/api/webhooks/call-postback?" + query))).status, 200);
-  const { network, subid, call_status } = rows[0].row;
-  assert.deepEqual([network.length, subid.length, call_status.length], [64, 128, 32]);
-});
-
-test("postback rejects a payout that cannot be a dollar amount", async () => {
-  env.SUPABASE_SERVICE_ROLE_KEY = "synthetic";
-  for (const payout of ["-5", "1e12", "NaN", "Infinity", "abc"]) {
-    const res = await postback()(get("/api/webhooks/call-postback?payout=" + payout, { "x-postback-secret": env.CALL_POSTBACK_SECRET }));
-    assert.equal(res.status, 400, payout);
-  }
-  assert.deepEqual(rows, []);
 });
 
 test("www host is redirected to the bare domain", () => {

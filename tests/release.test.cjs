@@ -19,7 +19,6 @@ const RUNTIME = {
 const PRIVATE = {
   SUPABASE_SERVICE_ROLE_KEY: "synthetic-service-role-0123456789abcdef",
   GEMINI_API_KEY: "synthetic-gemini-0123456789abcdef",
-  CALL_POSTBACK_SECRET: "synthetic-postback-0123456789abcdef",
 };
 const STRIPE_ACCOUNT = "acct_SyntheticPhase2";
 const STRIPE_WEBHOOK_SECRET = "whsec_synthetic_0123456789abcdef";
@@ -296,42 +295,6 @@ test("enroll_stripe_pins.mjs computes exact HMAC pins and writes them to .env.lo
   assert.ok(envAfter.includes(`STRIPE_API_PIN=${stripePin("api", STRIPE_TEST_KEY)}`));
 });
 
-test("cloudflare deploy supports Marketcall when ENABLE_MARKETCALL=true and rejects placeholder fallback phone", t => {
-  const validMc = fixture(t, {
-    settings: {
-      ENABLE_MARKETCALL: "true",
-      NEXT_PUBLIC_MC_SITE_ID: "4123",
-      NEXT_PUBLIC_MC_CAMPAIGN_ID: "9876",
-      NEXT_PUBLIC_FALLBACK_PHONE: "+18445550142",
-      NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY: "(844) 555-0142",
-    },
-  });
-  const ok = cloudflare(validMc);
-  assert.equal(ok.status, 0, ok.output);
-  const sent = JSON.parse(read(validMc, "sent-secrets.json"));
-  assert.equal(sent.ENABLE_MARKETCALL, "true");
-  assert.equal(sent.NEXT_PUBLIC_MC_SITE_ID, "4123");
-  assert.equal(sent.NEXT_PUBLIC_MC_CAMPAIGN_ID, "9876");
-  assert.equal(sent.CALL_POSTBACK_SECRET, PRIVATE.CALL_POSTBACK_SECRET);
-  assert.equal(sent.SUPABASE_SERVICE_ROLE_KEY, PRIVATE.SUPABASE_SERVICE_ROLE_KEY);
-  const uploaded = read(validMc, "uploaded-env.mjs");
-  assert.ok(uploaded.includes('"NEXT_PUBLIC_MC_SITE_ID":"4123"'), "Marketcall site ID kept in bundle when enabled");
-  assert.ok(!uploaded.includes(PRIVATE.CALL_POSTBACK_SECRET), "postback secret must never enter bundle");
-  assert.ok(!uploaded.includes(PRIVATE.SUPABASE_SERVICE_ROLE_KEY), "service role key must never enter bundle");
-
-  // Placeholder 8005550199 fallback phone rejected when ENABLE_MARKETCALL=true
-  const dummyPhone = cloudflare(fixture(t, {
-    settings: {
-      ENABLE_MARKETCALL: "true",
-      NEXT_PUBLIC_MC_SITE_ID: "4123",
-      NEXT_PUBLIC_MC_CAMPAIGN_ID: "9876",
-      NEXT_PUBLIC_FALLBACK_PHONE: "+18005550199",
-    },
-  }));
-  assert.notEqual(dummyPhone.status, 0);
-  assert.match(dummyPhone.output, /NEXT_PUBLIC_FALLBACK_PHONE/);
-});
-
 test("cloudflare deploy uploads the prerendered pages with the Worker", t => {
   const root = fixture(t);
   const result = cloudflare(root);
@@ -400,14 +363,6 @@ test("cloudflare deploy refuses a copy that is not a git checkout", t => {
   const result = cloudflare(root);
   assert.notEqual(result.status, 0);
   assert.deepEqual(result.calls, []);
-});
-
-test("cloudflare deploy refuses call-tracking IDs that the build would inline", t => {
-  const root = fixture(t, { settings: { NEXT_PUBLIC_MC_SITE_ID: "123", NEXT_PUBLIC_MC_CAMPAIGN_ID: "456" } });
-  const result = cloudflare(root);
-  assert.notEqual(result.status, 0);
-  assert.deepEqual(started(result.calls, "npm run build"), []);
-  assert.match(result.output, /NEXT_PUBLIC_MC_SITE_ID/);
 });
 
 test("cloudflare deploy stops when the test suite fails", t => {

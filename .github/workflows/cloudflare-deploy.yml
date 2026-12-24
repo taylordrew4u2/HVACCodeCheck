@@ -28,15 +28,6 @@ on:
           - auto
           - "true"
           - "false"
-      enable_marketcall:
-        description: "Marketcall pay-per-call DNI (auto uses ENABLE_MARKETCALL repo variable/secret)"
-        required: false
-        default: "auto"
-        type: choice
-        options:
-          - auto
-          - "true"
-          - "false"
 
 permissions:
   contents: read
@@ -92,13 +83,6 @@ jobs:
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_API_PIN: ${{ secrets.STRIPE_API_PIN }}
           STRIPE_AUDIT_PRICE_CENTS: ${{ secrets.STRIPE_AUDIT_PRICE_CENTS || vars.STRIPE_AUDIT_PRICE_CENTS }}
-          INPUT_MARKETCALL: ${{ inputs.enable_marketcall }}
-          CFG_MARKETCALL: ${{ vars.ENABLE_MARKETCALL || secrets.ENABLE_MARKETCALL }}
-          NEXT_PUBLIC_MC_SITE_ID: ${{ secrets.NEXT_PUBLIC_MC_SITE_ID || vars.NEXT_PUBLIC_MC_SITE_ID }}
-          NEXT_PUBLIC_MC_CAMPAIGN_ID: ${{ secrets.NEXT_PUBLIC_MC_CAMPAIGN_ID || vars.NEXT_PUBLIC_MC_CAMPAIGN_ID }}
-          NEXT_PUBLIC_FALLBACK_PHONE: ${{ secrets.NEXT_PUBLIC_FALLBACK_PHONE || vars.NEXT_PUBLIC_FALLBACK_PHONE }}
-          NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY: ${{ secrets.NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY || vars.NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY }}
-          CALL_POSTBACK_SECRET: ${{ secrets.CALL_POSTBACK_SECRET }}
         run: |
           set -euo pipefail
           [[ -n "${CLOUDFLARE_API_TOKEN}" ]] || { echo "Missing CLOUDFLARE_API_TOKEN repository secret."; exit 1; }
@@ -115,7 +99,6 @@ jobs:
 
           RESOLVED_TYPED="$(resolve_flag "${INPUT_TYPED_REPORTS}" "${CFG_TYPED_REPORTS}")"
           RESOLVED_STRIPE="$(resolve_flag "${INPUT_STRIPE_PAYMENTS}" "${CFG_STRIPE_PAYMENTS}")"
-          RESOLVED_MARKETCALL="$(resolve_flag "${INPUT_MARKETCALL}" "${CFG_MARKETCALL}")"
 
           umask 077
           trap 'rm -f .env.local' EXIT
@@ -134,13 +117,5 @@ jobs:
             [[ -n "${STRIPE_SECRET_KEY}" ]] && printf 'STRIPE_SECRET_KEY=%s\n' "${STRIPE_SECRET_KEY}"
             [[ -n "${STRIPE_API_PIN}" ]] && printf 'STRIPE_API_PIN=%s\n' "${STRIPE_API_PIN}"
             [[ -n "${STRIPE_AUDIT_PRICE_CENTS}" ]] && printf 'STRIPE_AUDIT_PRICE_CENTS=%s\n' "${STRIPE_AUDIT_PRICE_CENTS}"
-            [[ -n "${RESOLVED_MARKETCALL}" ]] && printf 'ENABLE_MARKETCALL=%s\n' "${RESOLVED_MARKETCALL}"
-            if [[ "${RESOLVED_MARKETCALL}" == "true" ]]; then
-              [[ -n "${NEXT_PUBLIC_MC_SITE_ID}" ]] && printf 'NEXT_PUBLIC_MC_SITE_ID=%s\n' "${NEXT_PUBLIC_MC_SITE_ID}"
-              [[ -n "${NEXT_PUBLIC_MC_CAMPAIGN_ID}" ]] && printf 'NEXT_PUBLIC_MC_CAMPAIGN_ID=%s\n' "${NEXT_PUBLIC_MC_CAMPAIGN_ID}"
-              [[ -n "${NEXT_PUBLIC_FALLBACK_PHONE}" ]] && printf 'NEXT_PUBLIC_FALLBACK_PHONE=%s\n' "${NEXT_PUBLIC_FALLBACK_PHONE}"
-              [[ -n "${NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY}" ]] && printf 'NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY=%s\n' "${NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY}"
-              [[ -n "${CALL_POSTBACK_SECRET}" ]] && printf 'CALL_POSTBACK_SECRET=%s\n' "${CALL_POSTBACK_SECRET}"
-            fi
           } > .env.local
           CONFIRMED_WORKERS_FREE=1 ./scripts/deploy_cloudflare_free.sh

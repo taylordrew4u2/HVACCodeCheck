@@ -54,19 +54,9 @@ CREATE TABLE IF NOT EXISTS quote_audits (
 
 CREATE INDEX IF NOT EXISTS idx_quote_audits_token ON quote_audits (access_token);
 
-CREATE TABLE IF NOT EXISTS call_conversions (
-  id SERIAL PRIMARY KEY,
-  network TEXT NOT NULL,
-  subid TEXT,
-  payout_usd NUMERIC(10,2),
-  call_status TEXT,
-  received_at TIMESTAMPTZ DEFAULT NOW()
-);
-
 ALTER TABLE fault_codes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE city_cost_benchmarks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE quote_audits ENABLE ROW LEVEL SECURITY;
-ALTER TABLE call_conversions ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Public read fault_codes" ON fault_codes;
 CREATE POLICY "Public read fault_codes" ON fault_codes FOR SELECT USING (true);

@@ -29,9 +29,9 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-2 text-sm text-slate-700">
-        <h2 className="text-base font-bold text-slate-900">3. Hosting, Cookies &amp; Call Dispatch</h2>
+        <h2 className="text-base font-bold text-slate-900">3. Hosting &amp; Cookies</h2>
         <p>
-          This site is served over HTTPS through Cloudflare and reads public diagnostic and regional cost catalogs from Supabase. Standard edge security logs (such as IP address, user-agent, and requested path) are processed by our infrastructure providers to deliver pages and block abuse. We do not require user accounts. When checkout return verification is active, a short-lived <code>HttpOnly</code> cookie confirms your return to your report. If third-party technician dispatch numbers are active and you place a phone call, your call is routed directly by the participating service network.
+          This site is served over HTTPS through Cloudflare and reads public diagnostic and regional cost catalogs from Supabase. Standard edge security logs (such as IP address, user-agent, and requested path) are processed by our infrastructure providers to deliver pages and block abuse. We do not require user accounts. When checkout return verification is active, a short-lived <code>HttpOnly</code> cookie confirms your return to your report.
         </p>
       </section>
     </div>

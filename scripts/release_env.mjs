@@ -15,9 +15,7 @@ import * as nodeUtil from 'node:util'
 // The base settings sent to the host as secrets (AGENTS.md section 3).
 const RUNTIME = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'CRON_SECRET']
 // Public build-time settings that may stay in the bundle's env module.
-const PUBLIC = ['NEXT_PUBLIC_SITE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY',
-  'NEXT_PUBLIC_FALLBACK_PHONE', 'NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY']
-const MARKETCALL_PUBLIC = ['NEXT_PUBLIC_MC_SITE_ID', 'NEXT_PUBLIC_MC_CAMPAIGN_ID']
+const PUBLIC = ['NEXT_PUBLIC_SITE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY']
 const STRIPE_TRIGGER_KEYS = [
   'ENABLE_STRIPE_PAYMENTS',
   'STRIPE_EXPECTED_ACCOUNT_ID',
@@ -96,11 +94,10 @@ function validateGeneratedSecret(value, name) {
 
 function runtimeSettings(env) {
   const typedFlag = triStateFlag(env, 'ENABLE_TYPED_REPORTS')
-  const marketcallFlag = triStateFlag(env, 'ENABLE_MARKETCALL')
   const stripeFlag = triStateFlag(env, 'ENABLE_STRIPE_PAYMENTS')
   const stripeActive = STRIPE_TRIGGER_KEYS.some(name => (env[name] ?? '').trim() !== '')
 
-  const needsServiceRole = typedFlag === true || marketcallFlag === true || stripeActive
+  const needsServiceRole = typedFlag === true || stripeActive
   const required = needsServiceRole ? [...RUNTIME, 'SUPABASE_SERVICE_ROLE_KEY'] : [...RUNTIME]
 
   if (stripeActive) {
@@ -116,25 +113,9 @@ function runtimeSettings(env) {
     }
   }
 
-  if (marketcallFlag === true) {
-    required.push(
-      'NEXT_PUBLIC_MC_SITE_ID',
-      'NEXT_PUBLIC_MC_CAMPAIGN_ID',
-      'NEXT_PUBLIC_FALLBACK_PHONE',
-      'CALL_POSTBACK_SECRET',
-    )
-  }
-
   const missing = [...new Set(required)].filter(name => !env[name]?.trim())
   if (missing.length) fail('Missing settings: ' + missing.join(', '))
   if (env.NEXT_PUBLIC_SITE_URL !== 'https://hvaccodecheck.com') fail('Wrong site URL')
-
-  if (marketcallFlag !== true) {
-    const switchedOn = MARKETCALL_PUBLIC.filter(name => env[name]?.trim())
-    if (switchedOn.length) {
-      fail('Off unless ENABLE_MARKETCALL=true. Remove from .env.local before building: ' + switchedOn.join(', '))
-    }
-  }
 
   let database
   try {
@@ -196,31 +177,6 @@ function runtimeSettings(env) {
     }
   }
 
-  if (marketcallFlag === true) {
-    const siteId = env.NEXT_PUBLIC_MC_SITE_ID.trim()
-    const campaignId = env.NEXT_PUBLIC_MC_CAMPAIGN_ID.trim()
-    if (!/^[1-9]\d*$/.test(siteId)) fail('NEXT_PUBLIC_MC_SITE_ID must be a positive numeric Marketcall site ID')
-    if (!/^[1-9]\d*$/.test(campaignId)) fail('NEXT_PUBLIC_MC_CAMPAIGN_ID must be a positive numeric Marketcall campaign ID')
-    const phone = env.NEXT_PUBLIC_FALLBACK_PHONE.trim()
-    const digits = phone.replace(/\D/g, '')
-    if (digits.length < 10 || digits.endsWith('8005550199')) {
-      fail('NEXT_PUBLIC_FALLBACK_PHONE must be a real phone number (not the 8005550199 placeholder) when ENABLE_MARKETCALL=true')
-    }
-    const postbackSecret = validateGeneratedSecret(env.CALL_POSTBACK_SECRET, 'CALL_POSTBACK_SECRET')
-
-    out.ENABLE_MARKETCALL = 'true'
-    out.SUPABASE_SERVICE_ROLE_KEY = env.SUPABASE_SERVICE_ROLE_KEY.trim()
-    out.CALL_POSTBACK_SECRET = postbackSecret
-    out.NEXT_PUBLIC_MC_SITE_ID = siteId
-    out.NEXT_PUBLIC_MC_CAMPAIGN_ID = campaignId
-    out.NEXT_PUBLIC_FALLBACK_PHONE = phone
-    if (env.NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY?.trim()) {
-      out.NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY = env.NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY.trim()
-    }
-  } else if (marketcallFlag === false) {
-    out.ENABLE_MARKETCALL = 'false'
-  }
-
   return out
 }
 
@@ -228,9 +184,6 @@ function bundleAllowedSettings(env) {
   const allowed = [...PUBLIC]
   if (triStateFlag(env, 'ENABLE_TYPED_REPORTS') === true) {
     allowed.push('ENABLE_TYPED_REPORTS')
-  }
-  if (triStateFlag(env, 'ENABLE_MARKETCALL') === true) {
-    allowed.push(...MARKETCALL_PUBLIC)
   }
   return allowed
 }

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { QuoteChecklist } from "@/components/QuoteChecklist";
-import { PayPerCallBanner } from "@/components/PayPerCallBanner";
 import { jsonLd, serviceLabel, serviceShortLabel, zipPrefixLabel } from "@/lib/format";
 import { getCityBenchmark, listAllCityBenchmarks } from "@/lib/supabase";
 
@@ -123,7 +122,6 @@ export default async function CityCostPage({ params }: Props) {
           </Link>
         </section>
       )}
-      <PayPerCallBanner pageSubId={`${row.city_slug}_${row.service_type}`} severity="pro_recommended" />
 
       {related.length > 0 && (
         <section className="space-y-3">
