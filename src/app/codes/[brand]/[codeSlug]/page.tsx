@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { PayPerCallBanner } from "@/components/PayPerCallBanner";
 import { brandShortLabel, equipmentLabel, jsonLd, severityBadgeMeta } from "@/lib/format";
 import { getFaultCode, listAllFaultCodes, listFaultCodesByBrand } from "@/lib/supabase";
 
@@ -114,10 +113,6 @@ export default async function FaultCodeDetailPage({ params }: Props) {
             {code.safe_first_checks.map((step, idx) => <li key={idx}>{step}</li>)}
           </ul>
         </section>
-      )}
-
-      {(code.severity === "pro_recommended" || code.severity === "critical_safety") && (
-        <PayPerCallBanner pageSubId={`${code.brand}_${code.code_slug}`} severity={code.severity} />
       )}
 
       {code.likely_parts.length > 0 && (

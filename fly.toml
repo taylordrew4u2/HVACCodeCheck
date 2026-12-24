@@ -5,8 +5,6 @@ primary_region = "ewr"
   dockerfile = "Dockerfile"
   [build.args]
     NEXT_PUBLIC_SITE_URL = "https://hvaccodecheck.com"
-    NEXT_PUBLIC_FALLBACK_PHONE = "+18005550199"
-    NEXT_PUBLIC_FALLBACK_PHONE_DISPLAY = "(800) 555-0199"
 
 [env]
   PORT = "3000"

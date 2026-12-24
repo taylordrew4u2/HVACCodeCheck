@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { brandFullLabel, brandShortLabel, equipmentLabel, severityBadgeMeta } from "@/lib/format";
+import { jsonLd, brandFullLabel, brandShortLabel, equipmentLabel, severityBadgeMeta } from "@/lib/format";
 import { listAllFaultCodes, listFaultCodesByBrand } from "@/lib/supabase";
 
 interface Props { params: Promise<{ brand: string }> }
@@ -29,9 +29,25 @@ export default async function BrandCodesPage({ params }: Props) {
   if (!codes.length) notFound();
   const brandTitle = brandShortLabel(brand);
   const fullTitle = brandFullLabel(brand);
+  const base = process.env.NEXT_PUBLIC_SITE_URL || "https://hvaccodecheck.com";
+  const url = `${base}/codes/${brand.toLowerCase()}`;
+  const collection = {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: `${fullTitle} HVAC Error Codes & Blink Patterns`,
+    url,
+    mainEntity: {
+      "@type": "ItemList",
+      itemListElement: codes.map((code, i) => ({
+        "@type": "ListItem", position: i + 1,
+        name: `${brandTitle} ${code.code_display}`, url: `${url}/${code.code_slug}`,
+      })),
+    },
+  };
 
   return (
     <div className="space-y-8">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(collection) }} />
       <div>
         <nav className="text-sm text-slate-500">
           <Link href="/" className="hover:text-slate-900">Home</Link> /{" "}
@@ -68,6 +84,13 @@ export default async function BrandCodesPage({ params }: Props) {
           );
         })}
       </div>
+      <section className="space-y-2 rounded-xl border bg-white p-5">
+        <h2 className="text-lg font-bold">Comparing a replacement quote?</h2>
+        <Link href="/quote-check" className="mr-4 underline">Review the quote checklist</Link>
+        {process.env.ENABLE_TYPED_REPORTS === "true" && (
+          <Link href="/quote-check/audit" className="underline">Build a private scope report</Link>
+        )}
+      </section>
     </div>
   );
 }

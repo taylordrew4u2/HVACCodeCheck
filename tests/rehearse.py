@@ -32,7 +32,7 @@ if args.disposable_sha256 != digest or not args.bin or not args.bin.is_absolute(
     raise SystemExit("Explicit matching migration hash and absolute binary directory required")
 
 # Minimal synthetic pre-migration quote table. No Supabase storage or seed data.
-base = schema[schema.index(b"CREATE TABLE IF NOT EXISTS quote_audits"):schema.index(b"CREATE TABLE IF NOT EXISTS call_conversions")]
+base = schema[schema.index(b"CREATE TABLE IF NOT EXISTS quote_audits"):schema.index(b"ALTER TABLE fault_codes ENABLE ROW LEVEL SECURITY")]
 base += b"""
 ALTER TABLE public.quote_audits ENABLE ROW LEVEL SECURITY;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.quote_audits TO service_role;

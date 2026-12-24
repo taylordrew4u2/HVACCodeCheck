@@ -36,7 +36,6 @@ const expectStripeWebhook = expectStripeSales || [
   'STRIPE_WEBHOOK_SECRET',
   'STRIPE_WEBHOOK_PIN',
 ].some(k => (cfg[k] ?? '').trim() !== '')
-const expectMarketcall = (cfg.ENABLE_MARKETCALL ?? '').trim() === 'true'
 
 async function get(path) {
   if (pages.has(path)) return pages.get(path)
@@ -101,7 +100,7 @@ const checks = {
     const paths = await sitemapPaths()
     assert(paths.includes('/codes') && paths.includes('/costs'), 'Sitemap missing /codes or /costs')
   },
-  async legal() { for (const path of ['/privacy','/terms','/disclosure']) await get(path) },
+  async legal() { for (const path of ['/privacy','/terms']) await get(path) },
   async redirect() {
     if (local) {
       const response = await new Promise((resolve,reject) => {
@@ -177,20 +176,6 @@ if (expectStripeSales) {
       signal: AbortSignal.timeout(20000),
     })
     assert.equal(res.status, 400, '/api/checkout returned ' + res.status + ' (expected 400 when Stripe sales are active)')
-  }
-}
-
-if (expectMarketcall) {
-  checks.marketcall = async () => {
-    const carrierHtml = await get('/codes/carrier/code-33')
-    assert.match(carrierHtml, /\bhvac-dni-phone\b/, '/codes/carrier/code-33 missing PayPerCallBanner hvac-dni-phone anchor')
-    const phoenixHtml = await get('/costs/ac-replacement/arizona/phoenix')
-    assert.match(phoenixHtml, /\bhvac-dni-phone\b/, 'Phoenix cost page missing PayPerCallBanner hvac-dni-phone anchor')
-    const res = await fetch(base + '/api/webhooks/call-postback', {
-      headers,
-      signal: AbortSignal.timeout(20000),
-    })
-    assert.equal(res.status, 401, '/api/webhooks/call-postback returned ' + res.status + ' (expected 401 without token)')
   }
 }
 

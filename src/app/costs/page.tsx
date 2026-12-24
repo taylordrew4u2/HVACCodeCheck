@@ -1,3 +1,4 @@
+import { CostFinder } from "@/components/CostFinder";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { jsonLd, serviceLabel, zipPrefixLabel } from "@/lib/format";
@@ -55,6 +56,8 @@ export default async function RegionalCostsDirectoryPage() {
           Review typical installed price ranges for standard residential equipment change-outs by metro area and job type, along with the local climate, altitude, and building-code factors that move quotes.
         </p>
       </div>
+
+      <CostFinder cities={cities} />
 
       {SERVICE_GROUPS.map((group) => {
         const rows = cities.filter((c) => c.service_type === group.slug);
