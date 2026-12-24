@@ -141,8 +141,8 @@ export async function POST(req: NextRequest) {
           currency: audit.checkout_currency,
           unit_amount: audit.checkout_amount,
           product_data: {
-            name: "Full HVAC Quote Scope Audit & Contractor Verification Script",
-            description: "Line-by-line scope omissions, warranty registration checklist, and 6–8 contractor questions.",
+            name: "HVACCodeCheck Full Quote Scope Report",
+            description: "Review your quote checklist answers, questions to ask your contractor, warranty notes, and a checklist for comparing bids.",
           },
         },
       }],
