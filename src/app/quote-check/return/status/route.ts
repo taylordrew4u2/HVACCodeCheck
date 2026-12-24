@@ -44,7 +44,11 @@ export async function POST(req: NextRequest) {
       p_audit: audit.id, p_account: account, p_live: live,
     });
     if (candidates.error || !Array.isArray(candidates.data)) return reply(503);
-    const stripe = new Stripe(key, { maxNetworkRetries: 0, timeout: 5000 });
+    const stripe = new Stripe(key, {
+      httpClient: Stripe.createFetchHttpClient(),
+      maxNetworkRetries: 0,
+      timeout: 5000,
+    });
     let paid = false;
     let unavailable = false;
     // Check the current and recent historical bindings, even if a different

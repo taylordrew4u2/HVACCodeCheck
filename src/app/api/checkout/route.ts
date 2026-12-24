@@ -33,7 +33,13 @@ export async function POST(req: NextRequest) {
     if (audit.checkout_attempt && (audit.checkout_amount !== amount || audit.checkout_currency !== "usd"))
       return unavailable();
     const auditId = audit.id;
-    const stripe = new Stripe(key);
+    // OpenNext can bundle Stripe's Node entry point on Workers. Use native
+    // fetch and leave retries to the existing, idempotent checkout attempt.
+    const stripe = new Stripe(key, {
+      httpClient: Stripe.createFetchHttpClient(),
+      maxNetworkRetries: 0,
+      timeout: 10000,
+    });
 
     type Action = "reserve" | "rotate" | "begin_create" | "inspect" | "bind" | "bind_pending" | "bind_paid" | "release" | "uncertain";
     async function step(action: Action, attempt: string, session: string | null, previous: string | null = null) {

@@ -69,6 +69,11 @@ const client = {
 
 class MockStripe {
   static webhooks = Stripe.webhooks;
+  static createFetchHttpClient = Stripe.createFetchHttpClient;
+  static clients = [];
+  constructor(_key, config) {
+    if (config) MockStripe.clients.push(config);
+  }
   checkout = { sessions: {
     retrieve: async (sid, options) => {
       if (failure === "retrieve") throw new Error(token);
@@ -138,6 +143,7 @@ function send(object, type = "checkout.session.completed", invalid = false, enve
 }
 
 beforeEach(() => {
+  MockStripe.clients.length = 0;
   env = syntheticConfig();
   createSignal=null; replay=null; calls=[]; sessions=new Map(); failure=null; writes=0; cookie=null; logs=[];
   db = new DatabaseSync(":memory:");
@@ -219,6 +225,17 @@ for (const type of ["checkout.session.completed", "checkout.session.async_paymen
     assert.equal(writes,1);
   });
 }
+
+test("checkout creation and status use bounded fetch requests on Workers", async () => {
+  assert.equal((await start()).status, 200);
+  await statusRequest();
+  assert.equal(MockStripe.clients.length, 2);
+  for (const [index, config] of MockStripe.clients.entries()) {
+    assert.equal(config.httpClient.getClientName(), "fetch");
+    assert.equal(config.maxNetworkRetries, 0);
+    assert.equal(config.timeout, [10000, 5000][index]);
+  }
+});
 
 test("Stripe describes the report without promising a document audit or a fixed question count", async () => {
   assert.equal((await start()).status, 200);
