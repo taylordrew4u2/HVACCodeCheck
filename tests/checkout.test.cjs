@@ -219,6 +219,14 @@ for (const type of ["checkout.session.completed", "checkout.session.async_paymen
   });
 }
 
+test("Stripe describes the report without promising a document audit or a fixed question count", async () => {
+  assert.equal((await start()).status, 200);
+  const product = calls[0].params.line_items[0].price_data.product_data;
+  assert.match(product.name, /HVACCodeCheck.*Report/);
+  assert.match(product.description, /questions to ask your contractor/);
+  assert.doesNotMatch(product.name + " " + product.description, /audit|line-by-line|\d/i);
+});
+
 test("trusted return URL, signed expiring browser reference and no report token sent to Stripe", async () => {
   const res = await start();
   assert.equal(res.status,200);
