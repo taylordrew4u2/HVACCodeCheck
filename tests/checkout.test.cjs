@@ -447,6 +447,26 @@ test("legacy review never treats metadata alone as authorization", async () => {
   assert.equal(logs.length,0);
 });
 
+test("a newly written database timestamp just ahead of the Worker can finish on the first click", async () => {
+  const rpc = client.rpc;
+  let stamp = 0;
+  client.rpc = (name, params) => {
+    const result = rpc(name, params);
+    if (params.p_action === "reserve") {
+      stamp = Date.now() + 50;
+      db.prepare("UPDATE quote_audits SET checkout_reserved_at=? WHERE id=?").run(new Date(stamp).toISOString(), id);
+      db.prepare("UPDATE attempts SET stamp=? WHERE audit=?").run(stamp, id);
+    }
+    return result;
+  };
+  try {
+    assert.equal((await start()).status, 200);
+    assert.ok(stamp > 0 && Date.now() >= stamp);
+    assert.equal(calls.length, 1);
+    assert.equal(Date.parse(row().checkout_reserved_at), stamp);
+  } finally { client.rpc = rpc; }
+});
+
 test("stale, undated and future reservations never reach create after failed save", async () => {
   failure="save";
   assert.equal((await start()).status,503);

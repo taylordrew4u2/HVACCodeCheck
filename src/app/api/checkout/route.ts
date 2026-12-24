@@ -120,6 +120,13 @@ export async function POST(req: NextRequest) {
       if (current.checkout_attempt === audit.checkout_attempt) return unavailable();
       if (current.checkout_attempt !== attempt || current.stripe_session_id) return await winner(current);
       audit = current;
+      // A new PostgreSQL timestamp can be slightly ahead of this Worker.
+      // Wait only for our own fresh reservation, then enforce both the normal
+      // retry window and the database's independent begin_create check.
+      const aheadMs = Date.parse(current.checkout_reserved_at ?? "") - Date.now();
+      if (aheadMs > 0 && aheadMs <= 2000) {
+        await new Promise(resolve => setTimeout(resolve, aheadMs + 10));
+      }
     }
 
     if (audit.checkout_amount !== amount || audit.checkout_currency !== "usd") return changed();
