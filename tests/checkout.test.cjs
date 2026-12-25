@@ -131,6 +131,10 @@ imports["./Report"] = load("app/quote-check/report/[token]/Report.tsx");
 const report = load("app/quote-check/report/[token]/page.tsx").default;
 const back = load("app/quote-check/return/page.tsx").default;
 const start = (value = token, expectedCents = 1500) => checkout(new Request("https://untrusted.invalid", { method:"POST", body: JSON.stringify({token:value,expectedCents}) }));
+const resume = (overrides = {}) => checkout(new Request("https://hvaccodecheck.com/api/checkout", {
+  method: "POST", headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ resumeToken: token, expectedCents: 1500, ...overrides }),
+}));
 const row = () => db.prepare("SELECT * FROM quote_audits WHERE id=?").get(id);
 const paid = () => ({ ...sessions.get(row().stripe_session_id), status:"complete", payment_status:"paid",
   payment_intent:"pi_"+row().stripe_session_id.replace(/[^a-z0-9]/gi,"") });
@@ -235,6 +239,94 @@ test("checkout creation and status use bounded fetch requests on Workers", async
     assert.equal(config.maxNetworkRetries, 0);
     assert.equal(config.timeout, [10000, 5000][index]);
   }
+});
+
+test("resume rejects mixed requests and cannot reserve or retry an unbound checkout", async () => {
+  assert.equal((await resume({ token })).status, 400);
+  assert.equal((await resume({ resumeToken: "invalid" })).status, 400);
+  assert.equal((await resume()).status, 409);
+  assert.equal(row().checkout_attempt, null);
+  assert.equal(calls.length, 0);
+
+  failure = "stripe";
+  assert.equal((await start()).status, 503);
+  failure = null;
+  const reserved = row();
+  assert.ok(reserved.checkout_attempt);
+  assert.equal(reserved.stripe_session_id, null);
+  const result = await resume();
+  assert.equal(result.status, 409);
+  assert.equal((await result.json()).url, undefined);
+  assert.equal(result.headers.get("set-cookie"), null);
+  assert.deepEqual(row(), reserved);
+  assert.equal(calls.length, 1);
+});
+
+test("resume recovers a lost response only after rechecking the bound Stripe session and price", async () => {
+  const original = await start();
+  assert.equal(original.status, 200);
+  const { url } = await original.json();
+  assert.equal((await resume({ expectedCents: 1 })).status, 409);
+  failure = "retrieve";
+  assert.equal((await resume()).status, 503);
+  failure = null;
+  const recovered = await resume();
+  assert.equal(recovered.status, 200);
+  assert.deepEqual(await recovered.json(), { url });
+  assert.match(recovered.headers.get("cache-control"), /no-store/);
+  const returned = recovered.cookies.get(utils.RETURN_COOKIE + id);
+  assert.ok(returned.secure && returned.httpOnly && utils.validReturn(returned.value, token));
+  assert.equal(calls.length, 1);
+  assert.equal(records("facts").filter(f => f.kind === "issued").length, 1);
+});
+
+test("resume refuses attached intents, expired sessions and existing holds without rotating", async () => {
+  await start();
+  const original = row();
+  const session = sessions.get(original.stripe_session_id);
+  for (const patch of [
+    { payment_intent: "pi_waiting" },
+    { status: "expired", payment_intent: null },
+    { status: "complete", payment_intent: null },
+    { status: "open", payment_intent: null }, // pending fact survives a contradictory read
+  ]) {
+    Object.assign(session, patch);
+    const result = await resume();
+    assert.equal(result.status, 409);
+    assert.equal((await result.json()).url, undefined);
+    assert.equal(result.headers.get("set-cookie"), null);
+    assert.deepEqual(row(), original);
+  }
+  assert.ok(records("facts").some(f => f.kind === "pending"));
+  assert.equal(calls.length, 1);
+  assert.equal(records("attempts").length, 1);
+});
+
+test("resume cannot grant access from an unverified paid snapshot or discard its read hold", async () => {
+  await start();
+  const session = sessions.get(row().stripe_session_id);
+  Object.assign(session, paid());
+  const observed = await resume();
+  assert.equal(observed.status, 409);
+  assert.equal((await observed.json()).url, undefined);
+  const holds = records("checkout_reads");
+  assert.equal(holds.length, 1);
+  Object.assign(session, { status: "open", payment_status: "unpaid", payment_intent: null });
+  assert.equal((await resume()).status, 409);
+  assert.deepEqual(records("checkout_reads"), holds);
+  assert.equal(writes, 0);
+  assert.equal(calls.length, 1);
+});
+
+test("resume recognizes a confirmed payment without issuing another URL or checkout", async () => {
+  await start();
+  assert.equal((await send(paid())).status, 200);
+  const result = await resume();
+  assert.equal(result.status, 200);
+  assert.deepEqual(await result.json(), { paid: true });
+  assert.equal(result.headers.get("set-cookie"), null);
+  assert.equal(calls.length, 1);
+  assert.equal(writes, 1);
 });
 
 test("Stripe describes the report without promising a document audit or a fixed question count", async () => {
@@ -549,6 +641,18 @@ test("report UI keeps paid access and hides purchase controls after expiry", () 
   assert.doesNotMatch(render(),/synthetic buy button/);
   audit.is_paid=true;
   assert.match(render(),/Unlocked Full Audit/);
+});
+
+test("an old unbound checkout offers only payment status while a bound session remains resumable", () => {
+  const audit = {id,access_token:token,is_paid:false,checkout_attempt:other,stripe_session_id:null,
+    checkout_reserved_at:new Date(Date.now()-7200000).toISOString(),expires_at:new Date(Date.now()+3600000).toISOString(),
+    scope_score:70,score_deductions:[],extracted_quote:{},audit_result:{free_preview:{top_2_gaps:[]}}};
+  const render = () => require("react-dom/server").renderToStaticMarkup(imports["./Report"].Report({audit}));
+  assert.match(render(),/synthetic status button/);
+  assert.match(render(),/couldn’t confirm the earlier checkout/);
+  assert.doesNotMatch(render(),/synthetic buy button/);
+  audit.stripe_session_id="cs_sample";
+  assert.match(render(),/synthetic buy button/);
 });
 
 test("early paid claim holds unbound reservation until binding is independently established", async () => {

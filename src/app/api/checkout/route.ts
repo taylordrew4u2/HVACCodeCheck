@@ -15,8 +15,13 @@ export async function POST(req: NextRequest) {
   const config = salesConfig();
   if (!config) return unavailable();
   const { key, account, live } = config;
-  const { token, expectedCents } = (await req.json().catch(() => null)) ?? {};
-  if (typeof token !== "string" || !/^[a-f0-9]{48}$/.test(token))
+  // Use a distinct field for recovery. Older deployments will reject a
+  // recovery request as missing its token instead of starting a new sale.
+  const body = (await req.json().catch(() => null)) ?? {};
+  const resumeOnly = Object.hasOwn(body, "resumeToken");
+  const token = resumeOnly ? body.resumeToken : body.token;
+  const { expectedCents } = body;
+  if ((resumeOnly && Object.hasOwn(body, "token")) || typeof token !== "string" || !/^[a-f0-9]{48}$/.test(token))
     return NextResponse.json({ error: "Invalid report token" }, { status: 400 });
 
   try {
@@ -94,6 +99,16 @@ export async function POST(req: NextRequest) {
       if (state !== "eligible") return stopped(state);
       const { session: bound } = await readBoundSession(db, stripe, auditId, account, live, amount, current.stripe_session_id);
       return await release(bound, current.checkout_attempt);
+    }
+
+    // A lost HTTP response may follow a successful binding. Recovery can
+    // inspect and release that session, but never reserve, create or rotate.
+    if (resumeOnly) {
+      if (!audit.stripe_session_id) return NextResponse.json({
+        error: "We couldn’t find an open checkout. Refresh your report in a moment. If you paid, check payment status instead of paying again.",
+      }, { status: 409 });
+      if (await sessionConflict(db, auditId, audit.stripe_session_id)) return review();
+      return await winner(audit);
     }
 
     if (audit.stripe_session_id) {

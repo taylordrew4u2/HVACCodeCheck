@@ -102,6 +102,7 @@ export interface QuoteAuditRow {
   is_paid: boolean;
   expires_at: string | null;
   checkout_attempt?: string | null;
+  checkout_reserved_at?: string | null;
   checkout_failed_intent?: string | null;
   checkout_amount?: number | null;
   stripe_session_id: string | null;

@@ -171,11 +171,15 @@ if (expectStripeSales) {
     // (a disabled switch or mismatched API pin returns 503).
     const res = await fetch(base + '/api/checkout', {
       method: 'POST',
-      headers: { ...headers, 'Content-Type': 'application/json' },
+      headers: { ...headers, 'Content-Type': 'application/json', Accept: 'application/json' },
+      redirect: 'error',
       body: '{}',
       signal: AbortSignal.timeout(20000),
     })
     assert.equal(res.status, 400, '/api/checkout returned ' + res.status + ' (expected 400 when Stripe sales are active)')
+    assert.match(res.headers.get('content-type') || '', /^application\/json(?:;|$)/i, 'Checkout did not return JSON')
+    const validation = await res.json().catch(() => null)
+    assert(validation?.error === 'Invalid report token', 'Checkout validation response was unexpected')
   }
 }
 

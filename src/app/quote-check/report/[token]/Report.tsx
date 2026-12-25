@@ -1,12 +1,14 @@
 import { ReportActions } from "@/components/ReportActions";
-import { canPurchase, newCheckoutsEnabled, priceCents } from "@/lib/checkout";
+import { canPurchase, newCheckoutsEnabled, priceCents, withinRetryWindow } from "@/lib/checkout";
 import type { QuoteAuditRow } from "@/lib/types";
 import { PaymentStatus } from "./PaymentStatus";
 import { UnlockButton } from "./UnlockButton";
 
 export function Report({ audit, readOnly = false }: { audit: QuoteAuditRow; readOnly?: boolean }) {
   const { extracted_quote, audit_result, scope_score, is_paid } = audit;
-  const offer = !is_paid && !audit.checkout_failed_intent && !readOnly && canPurchase(audit.expires_at) && newCheckoutsEnabled()
+  const hasStatus = Boolean(readOnly || audit.checkout_attempt || audit.stripe_session_id || audit.checkout_failed_intent);
+  const stalled = audit.checkout_attempt && !audit.stripe_session_id && !withinRetryWindow(audit.checkout_reserved_at ?? null);
+  const offer = !is_paid && !stalled && !audit.checkout_failed_intent && !readOnly && canPurchase(audit.expires_at) && newCheckoutsEnabled()
     ? priceCents(audit.checkout_amount) : null;
   // A typed report is built from the homeowner's answers. The site never saw the quote, so it
   // must not present itself as an audit of the document.
@@ -75,7 +77,7 @@ export function Report({ audit, readOnly = false }: { audit: QuoteAuditRow; read
         )}
       </section>
 
-      {!is_paid && (readOnly || audit.checkout_attempt || audit.stripe_session_id || audit.checkout_failed_intent) && (
+      {!is_paid && hasStatus && (
         <PaymentStatus authorization={readOnly ? { ref: audit.id } : { token: audit.access_token }} />
       )}
       {is_paid ? (
@@ -119,6 +121,8 @@ export function Report({ audit, readOnly = false }: { audit: QuoteAuditRow; read
         <p>This payment needs review. Please do not pay again.</p>
       ) : !canPurchase(audit.expires_at) ? (
         <p>Checkout is closed for this report. Your summary remains available.</p>
+      ) : stalled ? (
+        <p>We couldn’t confirm the earlier checkout. Use “Check payment status” above. If you paid, please don’t pay again.</p>
       ) : offer !== null ? (
         <section className="print:hidden rounded-2xl border-2 border-amber-300 bg-white p-6 shadow-md">
           <h2 className="text-xl font-extrabold text-slate-950">{typed ? "Unlock the full report and contractor questions" : "Unlock Full Line-by-Line Scope Audit & Contractor Interrogation Script"}</h2>
@@ -130,7 +134,7 @@ export function Report({ audit, readOnly = false }: { audit: QuoteAuditRow; read
             <p className="font-bold">2. Are you replacing the copper refrigerant line-set or flushing with Rx11?</p>
             <p className="font-bold">3. Please list exact AHRI matched indoor evaporator coil SKU and labor warranty years.</p>
           </div>}
-          <UnlockButton token={audit.access_token} expectedCents={offer} label={typed ? "Unlock the full report" : undefined} />
+          <UnlockButton token={audit.access_token} expectedCents={offer} hasStatus={hasStatus} label={typed ? "Unlock the full report" : undefined} />
         </section>
       ) : null}
     </div>
