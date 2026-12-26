@@ -139,6 +139,7 @@ const page = (file, catalog = seed) => load(file, {
   "@/components/CostFinder": costFinder,
   "@/components/QuoteChecklist": checklistView(),
   "@/lib/report-options": reportOptions,
+  "@/lib/quote-comparisons": load("lib/quote-comparisons.ts"),
   "@/components/QuoteAuditForm": { QuoteAuditForm: () => createElement("form", { "data-typed-form": "" }) },
   "@/components/CodeSearch": { CodeSearch: (...args) => codeSearch().CodeSearch(...args) },
   "@/components/HomeLookup": homeLookup,
@@ -1190,4 +1191,56 @@ test("editing an unpaid typed report is gated and the offer uses the stored amou
   }
   const returned = renderToStaticMarkup(createElement(reportScreen(), { audit: { ...row, is_paid: false }, readOnly: true }));
   assert.doesNotMatch(returned, /Edit answers|Unlock full report|Copy private report link/);
+});
+
+test("local comparison examples pair scoped metadata with the correct city, service and checklist", async () => {
+  const detail = page(CITY_PAGE);
+  const { quoteComparison } = load("lib/quote-comparisons.ts");
+  const seen = new Set();
+  for (const city of seed.city_cost_benchmarks) {
+    const params = { service: city.service_type, state: city.state_slug, city: city.city_slug };
+    const meta = await detail.generateMetadata({ params: Promise.resolve(params) });
+    const route = "/costs/" + [params.service, params.state, params.city].join("/");
+    assert.equal(meta.alternates.canonical, route);
+    const comparison = quoteComparison(city);
+    if (!comparison) {
+      assert.match(meta.title, /Cost Example for/);
+      continue;
+    }
+    assert.ok(meta.title.includes(city.city_display));
+    assert.ok(meta.description.includes(city.city_display));
+    assert.match(meta.description, /sample|illustrative/i);
+    assert.equal(seen.has(comparison.request), false);
+    seen.add(comparison.request);
+    const html = renderToStaticMarkup(await detail.default({ params: Promise.resolve(params) }));
+    assert.ok(html.includes(comparison.question) && html.includes(comparison.request));
+    assert.match(html, /illustrative and use no verified local bid data/);
+    assert.match(html, /href="#compare"/);
+    assert.match(html, /href="\/quote-check"/);
+    assert.doesNotMatch(html, /href="\/quote-check\/audit"/);
+  }
+  assert.equal(seen.size, 10);
+});
+
+test("furnace shortcuts match the equipment and disappear without a model or manual", async () => {
+  const hub = "app/codes/[brand]/page.tsx";
+  for (const [brand, model, slug] of [
+    ["carrier", "58STA", "code-31"], ["rheem", "R96V", "code-26"],
+    ["trane", "TUH1 / TDH1", "9-blinks"], ["goodman", "GMS8", "4-flashes"], ["lennox", "SLP99DFV", "e250"],
+  ]) {
+    const meta = await page(hub).generateMetadata({ params: Promise.resolve({ brand }) });
+    assert.match(meta.title, /Furnace/);
+    assert.equal(meta.alternates.canonical, "/codes/" + brand);
+    const hero = (await render(hub, { brand })).split("</section>")[0];
+    assert.ok(hero.includes(model + " furnace guides"));
+    assert.ok(hero.includes('href="/codes/' + brand + '/' + slug + '"'));
+  }
+  const fixture = structuredClone(seed);
+  const carrier = fixture.fault_codes.filter(c => c.brand === "carrier");
+  carrier.find(c => c.code_slug === "code-31").oem_citation = null;
+  carrier.find(c => c.code_slug === "code-33").board_family = null;
+  const html = await render(hub, { brand: "carrier" }, fixture);
+  const hero = html.split("</section>")[0];
+  assert.doesNotMatch(hero, /href="\/codes\/carrier\/code-(31|33)"/);
+  assert.match(hero, /href="\/codes\/carrier\/code-13"/);
 });

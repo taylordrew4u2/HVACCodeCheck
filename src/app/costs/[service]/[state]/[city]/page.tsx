@@ -1,3 +1,4 @@
+import { quoteComparison } from "@/lib/quote-comparisons";
 import { reportOptions } from "@/lib/report-options";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -21,9 +22,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const row = await getCityBenchmark(service, state, city);
   if (!row) return {};
   const svcTitle = serviceLabel(row.service_type);
+  const comparison = quoteComparison(row);
   return {
-    title: `${svcTitle} Cost Example for ${row.city_display}, ${row.state_display}`,
-    description: `Explore an illustrative ${svcTitle} planning range for ${row.city_display}, ${row.state_display}. Compare written bids with a checklist and questions for installers.`,
+    title: comparison?.title ?? `${svcTitle} Cost Example for ${row.city_display}, ${row.state_display}`,
+    description: comparison?.description ?? `Explore an illustrative ${svcTitle} planning range for ${row.city_display}, ${row.state_display}. Compare written bids with a checklist and questions for installers.`,
     alternates: { canonical: `/costs/${row.service_type}/${row.state_slug}/${row.city_slug}` },
   };
 }
@@ -36,6 +38,10 @@ export default async function CityCostPage({ params }: Props) {
   ]);
   if (!row) notFound();
   const svcTitle = serviceLabel(row.service_type);
+  const comparison = quoteComparison(row);
+  const heading = comparison
+    ? `${svcTitle} Cost in ${row.city_display}, ${row.state_display}`
+    : `${svcTitle} Cost Example for ${row.city_display}, ${row.state_display}`;
   const midpoint = Math.round((row.range_low_usd + row.range_high_usd) / 2);
   const reports = reportOptions();
 
@@ -82,7 +88,7 @@ export default async function CityCostPage({ params }: Props) {
         <nav aria-label="Breadcrumb">
           <Link href="/">Home</Link> / <Link href="/costs">Cost examples</Link> / <span aria-current="page">{row.city_display}, {row.state_display}</span>
         </nav>
-        <h1>{svcTitle} Cost Example for {row.city_display}, {row.state_display}</h1>
+        <h1>{heading}</h1>
         <p>Sample installed price range</p>
         <div className="mt-1 text-3xl font-bold tracking-tight text-[#ffbf4c] sm:text-4xl">
           ${row.range_low_usd.toLocaleString("en-US")} – ${row.range_high_usd.toLocaleString("en-US")}
@@ -122,7 +128,16 @@ export default async function CityCostPage({ params }: Props) {
           <QuoteChecklist reports={reports} />
         </div>
         <section className="site-card space-y-3">
-          <h2>Comparing two estimates?</h2>
+          <h2>{comparison?.question ?? "Comparing two estimates?"}</h2>
+          {comparison && (
+            <>
+              <p className="text-[#506573]">{comparison.example}</p>
+              <blockquote className="border-l-4 border-[#ffb331] pl-4">
+                <strong className="mb-1 block text-sm">Ask the installer</strong>
+                “{comparison.request}”
+              </blockquote>
+            </>
+          )}
           <p>Print a blank worksheet to compare costs and coverage side by side.</p>
           <div className="site-actions">
             <Link href="/quote-check" className="site-link">Get the quote comparison worksheet →</Link>
