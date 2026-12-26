@@ -43,7 +43,8 @@ export default async function BrandCodesPage({ params }: Props) {
       "@type": "ItemList",
       itemListElement: codes.map((code, i) => ({
         "@type": "ListItem", position: i + 1,
-        name: `${brandTitle} ${code.code_display}`, url: `${url}/${code.code_slug}`,
+        name: [brandTitle, code.code_display, code.board_family].filter(Boolean).join(" "),
+        url: `${url}/${code.code_slug}`,
       })),
     },
   };
@@ -78,11 +79,11 @@ export default async function BrandCodesPage({ params }: Props) {
                     {c.board_family ? c.severity === "diy_safe" ? "Operating status" : sev.shortLabel : "Model match needed"}
                   </span>
                 </div>
-                <p className="mt-2 text-sm font-medium text-slate-700">{c.meaning}</p>
+                <p className="mt-2 text-sm font-semibold text-slate-800">
+                  {c.board_family || "Model match needed"} &bull; {equipmentLabel(c.equipment_type)}
+                </p>
               </div>
-              <p className="mt-3 text-xs text-slate-500">
-                {c.board_family || "Model match needed"} &bull; {equipmentLabel(c.equipment_type)}
-              </p>
+              <p className="mt-2 text-sm text-slate-700">{c.meaning}</p>
             </Link>
           );
         })}

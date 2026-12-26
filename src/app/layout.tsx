@@ -64,7 +64,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <div className="mx-auto max-w-5xl space-y-3 px-4">
             <div className="flex flex-wrap items-center gap-4 font-semibold text-slate-700">
               <Link href="/codes" className="hover:underline">Error Code Directory</Link>
-              <Link href="/costs" className="hover:underline">Regional Cost Benchmarks</Link>
+              <Link href="/costs" className="hover:underline">Regional Cost Examples</Link>
               {typedReportsEnabled && (
                 <Link href="/quote-check/audit" className="hover:underline">Quote Scope Report</Link>
               )}

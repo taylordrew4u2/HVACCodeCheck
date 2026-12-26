@@ -104,6 +104,12 @@ export default async function HomePage() {
         </div>
         <div className="lg:col-span-6">
           <QuoteChecklist />
+          <p className="mt-3 text-center text-sm text-slate-700">
+            Comparing two estimates?{" "}
+            <Link href="/quote-check" className="font-semibold underline underline-offset-2">
+              Get the printable quote comparison worksheet
+            </Link>.
+          </p>
         </div>
       </section>
 

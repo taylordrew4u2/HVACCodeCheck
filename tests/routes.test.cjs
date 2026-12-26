@@ -373,7 +373,22 @@ test("/codes and /costs directory pages render cleanly without upload or AI clai
 
   const costsHtml = renderToStaticMarkup(await page("app/costs/page.tsx").default());
   assert.equal(structuredData(costsHtml)["@type"], "CollectionPage");
+  assert.equal(structuredData(costsHtml).name, "Regional HVAC Replacement Cost Examples");
+  assert.match(costsHtml, /<h1[^>]*>Regional HVAC Replacement Cost Examples<\/h1>/);
   assert.equal((costsHtml.match(/href="\/costs\/[^/"]+\/[^/"]+\/[^/"]+"/g) || []).length, seed.city_cost_benchmarks.length);
+});
+
+test("the comparison page offers a blank PDF without an account or a checklist selection", async () => {
+  const comparison = page("app/quote-check/page.tsx");
+  assert.equal(comparison.metadata.alternates.canonical, "/quote-check");
+  assert.match(comparison.metadata.title, /Printable HVAC Quote Comparison Checklist/);
+  const html = renderToStaticMarkup(comparison.default());
+  assert.match(html, /href="\/hvac-quote-comparison\.pdf"[^>]*download[^>]*>[^<]*worksheet/);
+  assert.equal(readFileSync("public/hvac-quote-comparison.pdf").subarray(0, 5).toString(), "%PDF-");
+  assert.match(html, /How long is labor covered/);
+  assert.match(html, /href="\/costs"/);
+  assert.match(await render("app/page.tsx"), /href="\/quote-check"/);
+  assert.match(await render(CITY_PAGE, { service: "ac-replacement", state: "new-york", city: "new-york-city" }), /href="\/quote-check"/);
 });
 
 test("typed report entry links appear on /quote-check and fault pages only when ENABLE_TYPED_REPORTS is true", async () => {
@@ -755,6 +770,7 @@ test("the report form page does not exist until typed reports are switched on, a
   const html = renderToStaticMarkup(Page());
   assert.equal(html.match(/<h1\b/g).length, 1);
   assert.match(html, /data-typed-form/);
+  assert.match(html, /href="\/quote-check"/);
   // Payments can be off while the form is on, so the page promises no price and no unlock.
   assert.doesNotMatch(html, /\$\d|unlock|upload/i);
 });
@@ -846,6 +862,10 @@ test("brand collection data lists each code and the report link follows its feat
     const html = await render(hub, { brand });
     const collection = structuredData(html);
     assert.equal(collection["@type"], "CollectionPage");
+    for (const code of seed.fault_codes.filter(c => c.brand === brand && c.board_family)) {
+      const entry = collection.mainEntity.itemListElement.find(item => item.url.endsWith("/" + code.code_slug));
+      assert.ok(entry.name.includes(code.board_family), "model missing for " + code.code_slug);
+    }
     const paths = collection.mainEntity.itemListElement.map(item => new URL(item.url).pathname);
     assert.deepEqual(paths.sort(), seed.fault_codes.filter(code => code.brand === brand)
       .map(code => `/codes/${brand}/${code.code_slug}`).sort());

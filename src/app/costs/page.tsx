@@ -49,7 +49,7 @@ export default async function RegionalCostsDirectoryPage() {
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
-    name: "Regional HVAC Replacement Cost Benchmarks",
+    name: "Regional HVAC Replacement Cost Examples",
     url: `${siteUrl}/costs`,
     description: metadata.description,
   };
@@ -67,10 +67,12 @@ export default async function RegionalCostsDirectoryPage() {
           Expanded California ({caCount}) &amp; Florida ({flCount}) Metro Coverage &bull; All 50 States + DC
         </span>
         <h1 className="text-3xl font-extrabold text-slate-950">
-          Regional HVAC Replacement Cost Benchmarks
+          Regional HVAC Replacement Cost Examples
         </h1>
         <p className="max-w-3xl text-sm text-slate-600 sm:text-base">
-          Browse {cities.length} illustrative planning examples across all 50 states and Washington, DC—led by deep metro and county guides across California and Florida. These ranges assume standard residential installations and exclude major ductwork and electrical panel upgrades. We have no verified local bid data behind these figures. Use the questions below to compare written quotes.
+          Browse {cities.length} illustrative planning examples across all 50 states and Washington, DC—led by deep metro and county guides across California and Florida. These ranges assume standard residential installations and exclude major ductwork and electrical panel upgrades. We have no verified local bid data behind these figures. Use the{" "}
+          <Link href="/quote-check" className="font-semibold underline underline-offset-2">printable HVAC quote checklist</Link>{" "}
+          to compare what each estimate includes.
         </p>
       </div>
 

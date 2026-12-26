@@ -112,6 +112,11 @@ export default async function CityCostPage({ params }: Props) {
         <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-700">
           {row.key_price_drivers.map((driver, idx) => <li key={idx}>{driver}</li>)}
         </ul>
+        <p className="mt-4 text-sm text-slate-700">
+          Ask for the length of the labor warranty in writing. Use the{" "}
+          <Link href="/quote-check" className="font-semibold underline underline-offset-2">printable quote comparison worksheet</Link>{" "}
+          to put two estimates side by side, or check one estimate below.
+        </p>
       </section>
       <QuoteChecklist />
       {typedReportsEnabled && (

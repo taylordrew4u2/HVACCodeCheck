@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { QuoteAuditForm } from "@/components/QuoteAuditForm";
 
@@ -22,7 +23,11 @@ export default function QuoteAuditPage() {
       <div className="space-y-2 text-center">
         <h1 className="text-3xl font-extrabold text-slate-950">HVAC Quote Scope Report</h1>
         <p className="text-sm text-slate-600">
-          Type what your written quote says. You get a summary on a private link. No file and no account needed.
+          When you submit, this site receives your answers and creates a private report link. No file or account needed.
+        </p>
+        <p className="text-sm text-slate-600">
+          Prefer to keep your answers in this tab?{" "}
+          <Link href="/quote-check" className="font-semibold underline underline-offset-2">Use the printable quote checklist</Link>.
         </p>
       </div>
       <QuoteAuditForm />

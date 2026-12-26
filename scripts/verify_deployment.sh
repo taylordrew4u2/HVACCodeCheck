@@ -134,7 +134,7 @@ const checks = {
     const codesMain = await quoteContent('/codes')
     assert.match(codesMain, /Error Codes/i, '/codes missing directory heading')
     const costsMain = await quoteContent('/costs')
-    assert.match(costsMain, /Regional HVAC Replacement Cost Benchmarks/i, '/costs missing directory heading')
+    assert.match(costsMain, /Regional HVAC Replacement Cost Examples/i, '/costs missing directory heading')
   },
   async database() { assert.equal(JSON.parse(await get('/api/health')).dbConnected, true) },
   async carrier() {
@@ -188,10 +188,18 @@ const checks = {
     assert.equal(new URL(response.headers.get('location'), www).href, base + '/')
   },
   async checklists() {
+    const compare = await quoteContent('/quote-check')
+    assert.match(compare, /<a\b[^>]*\shref="\/hvac-quote-comparison\.pdf"[^>]*>[^<]*worksheet/i, 'Missing blank comparison worksheet')
+    assert.match(compare, /href="\/costs"/, 'Missing regional examples link')
+    const pdf = await fetch(base + '/hvac-quote-comparison.pdf', { headers, redirect: 'manual', signal: AbortSignal.timeout(20000) })
+    assert.equal(pdf.status, 200, 'Worksheet unavailable')
+    assert.match(pdf.headers.get('content-type') || '', /^application\/pdf\b/i)
+    assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-', 'Worksheet is not a PDF')
     const cities = (await sitemapPaths()).filter(path => /^\/costs\/[^/]+\/[^/]+\/[^/]+$/.test(path))
     assert(cities.length >= 160, 'Expected at least 160 city cost pages, got ' + cities.length)
     await mapLimit(['/', '/quote-check', ...cities], 8, async (path) => {
       const main = await quoteContent(path)
+      if (path !== '/quote-check') assert.match(main, /href="\/quote-check"/, path + ' missing comparison link')
       const boxes = main.match(/<input\b[^>]*\stype\s*=\s*["']?checkbox\b/gi) || []
       assert.equal(boxes.length, 9, path + ' expected nine checklist items')
       assert.match(main, /<progress\b[^>]*aria-label="Scope score"/i, path + ' missing scope score')
