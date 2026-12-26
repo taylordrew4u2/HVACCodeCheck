@@ -6,11 +6,13 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import http from 'node:http'
 import * as nodeUtil from 'node:util'
+import { verifyWithRolloutRetry, assertCostsHeading, assertComparisonWorksheet, assertWorksheetPdf } from './scripts/verify-rollout.mjs'
 
 const base = new URL(process.argv[2]).origin
 const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)
 const canonical = local ? 'https://hvaccodecheck.com' : base
 const headers = { 'User-Agent': 'HVACCodeCheck-Verify/1.4 (+https://hvaccodecheck.com)' }
+const freshHeaders = { ...headers, 'Cache-Control': 'no-cache' }
 const pages = new Map()
 const pageHeaders = new Map()
 const catalog = JSON.parse(readFileSync('src/lib/seed-fallback.json', 'utf8'))
@@ -57,9 +59,13 @@ async function mapLimit(items, limit, worker) {
   await Promise.all(runners)
 }
 
-async function get(path) {
+async function get(path, fresh = false) {
+  if (fresh) {
+    pages.delete(path)
+    pageHeaders.delete(path)
+  }
   if (pages.has(path)) return pages.get(path)
-  const response = await fetch(base + path, { headers, redirect: 'manual', signal: AbortSignal.timeout(20000) })
+  const response = await fetch(base + path, { headers: fresh ? freshHeaders : headers, redirect: 'manual', signal: AbortSignal.timeout(20000) })
   assert.equal(response.status, 200, path + ' returned ' + response.status)
   pageHeaders.set(path, response.headers)
   const body = await response.text()
@@ -88,9 +94,9 @@ async function sitemapPaths() {
   assert.equal(paths.length, expectedPaths.size, 'Sitemap does not include every public catalog page')
   return paths
 }
-async function quoteContent(path) {
+async function quoteContent(path, fresh = false) {
   // Ignore Next.js hydration data and the shared navigation link to /quote-check.
-  const html = (await get(path)).replace(/<script\b[^>]*>.*?<\/script>/gis, '')
+  const html = (await get(path, fresh)).replace(/<script\b[^>]*>.*?<\/script>/gis, '')
   const main = html.match(/<main\b[^>]*>(.*?)<\/main>/is)?.[1]
   assert(main, path + ' missing main content')
   assert.doesNotMatch(html, /<input\b[^>]*\stype\s*=\s*["']?file\b/i, path + ' has a file input')
@@ -99,20 +105,24 @@ async function quoteContent(path) {
   assert.doesNotMatch(text, /\bAI[- ](?:scope|quote|estimate|audit|analysis|powered)\b/i, path + ' advertises AI analysis')
   return main
 }
+// Each attempt bypasses this verifier's memoized HTML and asks intermediaries to
+// revalidate. Keep the successful response for the later exhaustive checks.
+async function releasePage(path, validate) {
+  return verifyWithRolloutRetry(path, async () => {
+    const main = await quoteContent(path, true)
+    validate(main)
+    return main
+  }, { local })
+}
+
 const checks = {
   async homepage() {
-    // Wait for the checklist update to propagate before checking all city pages.
-    let main = await quoteContent('/')
-    for (let attempt = 0; !local && !(await get('/quote-check')).includes('quote-score') && attempt < 6; attempt++) {
-      await new Promise(resolve => setTimeout(resolve, 5000))
-      pages.delete('/quote-check')
-      pages.delete('/')
-      main = await quoteContent('/')
-    }
-    assert.match(main, /<form\b[^>]*role="search".*type="search".*Filter by brand.*Find code/is, 'Missing homepage search')
-    assert.match(main, /<details\b[^>]*id="quote".*?href="\/quote-check".*?<\/details>/is, 'Missing grouped checklist')
-    assert.match(main, /href="\/costs"/, 'Missing replacement costs link')
-    assert.doesNotMatch(main, /type="checkbox"/, 'Checklist should open on the comparison page')
+    await releasePage('/', main => {
+      assert.match(main, /<form\b[^>]*role="search".*type="search".*Filter by brand.*Find code/is, 'Missing homepage search')
+      assert.match(main, /<details\b[^>]*id="quote".*?href="\/quote-check".*?<\/details>/is, 'Missing grouped checklist')
+      assert.match(main, /href="\/costs"/, 'Missing replacement costs link')
+      assert.doesNotMatch(main, /type="checkbox"/, 'Checklist should open on the comparison page')
+    })
     const html = await get('/')
     assert.match(html, /HVACCodeCheck/)
     assert.match(html, /favicon\.ico/, '/ missing favicon.ico link')
@@ -143,12 +153,14 @@ const checks = {
     assert.doesNotMatch(missHtml, /rel="canonical"/i, '404 page must not emit a canonical tag')
   },
   async directories() {
-    const codesMain = await quoteContent('/codes')
-    assert.match(codesMain, /<h1[^>]*>[^<]*error code/i, '/codes missing directory heading')
-    assert.match(codesMain, /role="search".*type="search".*Brand.*Equipment/is, 'Missing code filters')
-    const costsMain = await quoteContent('/costs')
-    assert.match(costsMain, /Regional HVAC Replacement Cost Examples/i, '/costs missing directory heading')
-    assert.match(costsMain, /role="search".*type="search".*Job type.*Find costs/is, 'Missing cost filters')
+    const codesMain = await releasePage('/codes', main => {
+      assert.match(main, /<h1[^>]*>[^<]*error code/i, '/codes missing directory heading')
+      assert.match(main, /role="search".*type="search".*Brand.*Equipment/is, 'Missing code filters')
+    })
+    const costsMain = await releasePage('/costs', main => {
+      assertCostsHeading(main)
+      assert.match(main, /role="search".*type="search".*Job type.*Find costs/is, 'Missing cost filters')
+    })
     // A directory that only emits links after a search would orphan catalog pages.
     const anchors = (codesMain + costsMain).matchAll(/<a\b[^>]*\shref="([^"]+)"/gi)
     const links = new Set([...anchors].map(m => m[1]))
@@ -171,6 +183,37 @@ const checks = {
   async phoenix() {
     const html = await get('/costs/ac-replacement/arizona/phoenix')
     assert(html.replaceAll('<!-- -->','').includes('$7,800'))
+  },
+  async checklists() {
+    await releasePage('/quote-check', assertComparisonWorksheet)
+    await verifyWithRolloutRetry('/hvac-quote-comparison.pdf', async () => {
+      const pdf = await fetch(base + '/hvac-quote-comparison.pdf', { headers: freshHeaders, redirect: 'manual', signal: AbortSignal.timeout(20000) })
+      await assertWorksheetPdf(pdf)
+    }, { local })
+    const cities = (await sitemapPaths()).filter(path => /^\/costs\/[^/]+\/[^/]+\/[^/]+$/.test(path))
+    assert(cities.length >= 160, 'Expected at least 160 city cost pages, got ' + cities.length)
+    await mapLimit(['/quote-check', ...cities], 8, async (path) => {
+      const main = await quoteContent(path)
+      if (path !== '/quote-check') assert.match(main, /href="\/quote-check"/, path + ' missing comparison link')
+      const boxes = main.match(/<input\b[^>]*\stype\s*=\s*["']?checkbox\b/gi) || []
+      assert.equal(boxes.length, 9, path + ' expected nine checklist items')
+      assert.doesNotMatch(main, /<input\b[^>]*\schecked\b/i, path + ' preselected a checklist answer')
+      assert.match(main, /class="quote-score"/, path + ' missing review panel')
+      if (expectTypedReports) {
+        assert.match(main, /<button\b[^>]*>Use my answers/i, path + ' missing checklist handoff')
+        assert.doesNotMatch(main, /<form\b/i, path + ' report form should wait for review')
+        if (expectStripeSales) {
+          const cents = Number(cfg.STRIPE_AUDIT_PRICE_CENTS || 1500)
+          const price = '$' + (cents / 100).toFixed(cents % 100 ? 2 : 0)
+          assert(main.replaceAll('<!-- -->', '').includes('optional full report costs ' + price + ' once'), path + ' wrong report price')
+        }
+      }
+      assert.match(main, /<progress\b[^>]*aria-label="Scope score"/i, path + ' missing scope score')
+      assert.match(main, /<button\b[^>]*>Clear answers<\/button>/i, path + ' missing clear button')
+      assert.match(main, /<button\b[^>]*\sdisabled\b[^>]*>Print checklist<\/button>/i, path + ' print must start disabled')
+      assert(main.includes('Check at least one item to print.'), path + ' missing print instructions')
+      assert.doesNotMatch(await get(path), /<article\b[^>]*\bquote-print-sheet\b/i, path + ' has an empty printable sheet')
+    })
   },
   async sitemap() {
     const paths = await sitemapPaths()
@@ -207,39 +250,6 @@ const checks = {
     const response = await fetch(www, { headers, redirect: 'manual', signal: AbortSignal.timeout(20000) })
     assert.equal(response.status, 308)
     assert.equal(new URL(response.headers.get('location'), www).href, base + '/')
-  },
-  async checklists() {
-    const compare = await quoteContent('/quote-check')
-    assert.match(compare, /<a\b[^>]*\shref="\/hvac-quote-comparison\.pdf"[^>]*>[^<]*worksheet/i, 'Missing blank comparison worksheet')
-    assert.match(compare, /href="\/costs"/, 'Missing regional examples link')
-    const pdf = await fetch(base + '/hvac-quote-comparison.pdf', { headers, redirect: 'manual', signal: AbortSignal.timeout(20000) })
-    assert.equal(pdf.status, 200, 'Worksheet unavailable')
-    assert.match(pdf.headers.get('content-type') || '', /^application\/pdf\b/i)
-    assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-', 'Worksheet is not a PDF')
-    const cities = (await sitemapPaths()).filter(path => /^\/costs\/[^/]+\/[^/]+\/[^/]+$/.test(path))
-    assert(cities.length >= 160, 'Expected at least 160 city cost pages, got ' + cities.length)
-    await mapLimit(['/quote-check', ...cities], 8, async (path) => {
-      const main = await quoteContent(path)
-      if (path !== '/quote-check') assert.match(main, /href="\/quote-check"/, path + ' missing comparison link')
-      const boxes = main.match(/<input\b[^>]*\stype\s*=\s*["']?checkbox\b/gi) || []
-      assert.equal(boxes.length, 9, path + ' expected nine checklist items')
-      assert.doesNotMatch(main, /<input\b[^>]*\schecked\b/i, path + ' preselected a checklist answer')
-      assert.match(main, /class="quote-score"/, path + ' missing review panel')
-      if (expectTypedReports) {
-        assert.match(main, /<button\b[^>]*>Use my answers/i, path + ' missing checklist handoff')
-        assert.doesNotMatch(main, /<form\b/i, path + ' report form should wait for review')
-        if (expectStripeSales) {
-          const cents = Number(cfg.STRIPE_AUDIT_PRICE_CENTS || 1500)
-          const price = '$' + (cents / 100).toFixed(cents % 100 ? 2 : 0)
-          assert(main.replaceAll('<!-- -->', '').includes('optional full report costs ' + price + ' once'), path + ' wrong report price')
-        }
-      }
-      assert.match(main, /<progress\b[^>]*aria-label="Scope score"/i, path + ' missing scope score')
-      assert.match(main, /<button\b[^>]*>Clear answers<\/button>/i, path + ' missing clear button')
-      assert.match(main, /<button\b[^>]*\sdisabled\b[^>]*>Print checklist<\/button>/i, path + ' print must start disabled')
-      assert(main.includes('Check at least one item to print.'), path + ' missing print instructions')
-      assert.doesNotMatch(await get(path), /<article\b[^>]*\bquote-print-sheet\b/i, path + ' has an empty printable sheet')
-    })
   },
   async faultChecklists() {
     const codes = (await sitemapPaths()).filter(path => /^\/codes\/[^/]+\/[^/]+$/.test(path))
