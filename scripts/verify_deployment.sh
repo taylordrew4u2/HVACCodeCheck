@@ -173,6 +173,13 @@ const checks = {
       assert.equal(response.headers.location, canonical + '/')
       return
     }
+    if (base === 'https://hvaccodecheck.com') {
+      for (const path of ['/', '/sitemap.xml', '/codes/goodman/h1?from=http']) {
+        const res = await fetch('http://hvaccodecheck.com' + path, { headers, redirect: 'manual', signal: AbortSignal.timeout(20000) })
+        assert([301, 308].includes(res.status), path + ' missing permanent HTTPS redirect: ' + res.status)
+        assert.equal(res.headers.get('location'), base + path)
+      }
+    }
     const www = new URL(base)
     www.hostname = 'www.' + www.hostname
     const response = await fetch(www, { headers, redirect: 'manual', signal: AbortSignal.timeout(20000) })

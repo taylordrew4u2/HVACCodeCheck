@@ -204,6 +204,22 @@ test("www host is redirected to the bare domain", () => {
   assert.equal(res.headers.get("location"), "https://hvaccodecheck.com/codes/carrier?from=www");
 });
 
+test("HTTP pages and sitemap redirect once to HTTPS with path and query intact", () => {
+  const host = "hvaccodecheck.com";
+  for (const path of ["/", "/sitemap.xml", "/codes/goodman/h1?from=a%20b&x=1"]) {
+    for (const req of [
+      new NextRequest("http://" + host + path, { headers: { host } }),
+      get(path, { host, "x-forwarded-proto": "http" }),
+    ]) {
+      const res = middleware()(req);
+      assert.equal(res.status, 308);
+      assert.equal(res.headers.get("location"), "https://" + host + path);
+    }
+    assert.equal(middleware()(get(path, { host, "x-forwarded-proto": "https" })).headers.get("location"), null);
+  }
+  assert.equal(middleware()(get("/", { host: "localhost", "x-forwarded-proto": "http" })).headers.get("location"), null);
+});
+
 test("pages cannot be framed or MIME-sniffed", () => {
   const res = middleware()(get("/codes/carrier/code-33"));
   assert.equal(res.headers.get("x-content-type-options"), "nosniff");

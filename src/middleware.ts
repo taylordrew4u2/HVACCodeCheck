@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 
 export function middleware(req: NextRequest) {
   const host = req.headers.get("host") || "";
-  if (/^www\.hvaccodecheck\.com(:\d+)?$/i.test(host)) {
+  // Cloudflare supplies the visitor protocol even when the adapter constructs an HTTPS URL.
+  const protocol = req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.slice(0, -1);
+  const upgrade = /^hvaccodecheck\.com(:\d+)?$/i.test(host) && protocol === "http";
+  if (upgrade || /^www\.hvaccodecheck\.com(:\d+)?$/i.test(host)) {
     const url = req.nextUrl.clone();
     url.host = "hvaccodecheck.com";
     url.protocol = "https:";
