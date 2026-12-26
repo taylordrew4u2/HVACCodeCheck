@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeader } from "@/components/SiteHeader";
 import "./globals.css";
+import "./site.css";
+import "./home.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://hvaccodecheck.com"),
@@ -43,20 +45,22 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col">
+        <a href="#main" className="skip-link">Skip to content</a>
         <SiteHeader typedReportsEnabled={typedReportsEnabled} />
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
-        <footer className="mt-16 border-t border-slate-200 bg-white py-8 text-xs text-slate-500">
-          <div className="mx-auto max-w-5xl space-y-3 px-4">
-            <div className="flex flex-wrap items-center gap-4 font-semibold text-slate-700">
-              <Link href="/codes" className="hover:underline">Error Code Directory</Link>
-              <Link href="/costs" className="hover:underline">Regional Cost Examples</Link>
+        <main id="main" className="w-full flex-1">{children}</main>
+        <footer className="site-footer">
+          <div className="space-y-3">
+            <nav aria-label="Footer">
+              <Link href="/codes">Error Code Directory</Link>
+              <Link href="/quote-check">Quote Checklist</Link>
+              <Link href="/costs">Regional Cost Examples</Link>
               {typedReportsEnabled && (
-                <Link href="/quote-check/audit" className="hover:underline">Quote Scope Report</Link>
+                <Link href="/quote-check/audit" prefetch={false}>Quote Scope Report</Link>
               )}
-              <Link href="/privacy" className="hover:underline">Privacy Policy</Link>
-              <Link href="/terms" className="hover:underline">Terms &amp; Safety Disclaimer</Link>
-              <a href="/sitemap.xml" className="hover:underline">XML Sitemap</a>
-            </div>
+              <Link href="/privacy">Privacy Policy</Link>
+              <Link href="/terms">Terms &amp; Safety Disclaimer</Link>
+              <a href="/sitemap.xml">XML Sitemap</a>
+            </nav>
             <p>
               <strong>Safety notice.</strong> HVACCodeCheck is independent of equipment manufacturers. Leave panels closed and repairs to a licensed technician. If you suspect a gas leak or a carbon monoxide alarm sounds, leave immediately. Avoid switches and call 911 from a safe location outside.
             </p>

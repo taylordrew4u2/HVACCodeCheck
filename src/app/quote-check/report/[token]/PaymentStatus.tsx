@@ -32,11 +32,11 @@ export function PaymentStatus({ authorization }: { authorization: Authorization 
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4">
-      <button type="button" disabled={checking} onClick={check} className="font-bold underline disabled:opacity-60">
+    <section className="site-card print:hidden">
+      <button type="button" disabled={checking} onClick={check} className="site-button-secondary disabled:opacity-60">
         {checking ? "Checking payment…" : "Check payment status"}
       </button>
-      <p role="status" className="mt-1 text-sm">{message || "This check won’t start a new payment."}</p>
+      <p role="status" className="mt-2 text-sm text-[#506573]">{message || "This check won’t start a new payment."}</p>
     </section>
   );
 }

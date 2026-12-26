@@ -101,9 +101,9 @@ async function quoteContent(path) {
 }
 const checks = {
   async homepage() {
-    // A new Worker can briefly coexist with the previous homepage during rollout.
+    // Allow the shared navigation to propagate before checking the new directories.
     let main = await quoteContent('/')
-    for (let attempt = 0; !local && !main.includes('class="lookup-hero"') && attempt < 6; attempt++) {
+    for (let attempt = 0; !local && !(await get('/')).includes('id="primary-links"') && attempt < 6; attempt++) {
       await new Promise(resolve => setTimeout(resolve, 5000))
       pages.delete('/')
       main = await quoteContent('/')
@@ -143,9 +143,17 @@ const checks = {
   },
   async directories() {
     const codesMain = await quoteContent('/codes')
-    assert.match(codesMain, /Error Codes/i, '/codes missing directory heading')
+    assert.match(codesMain, /<h1[^>]*>[^<]*error code/i, '/codes missing directory heading')
+    assert.match(codesMain, /role="search".*type="search".*Brand.*Equipment/is, 'Missing code filters')
     const costsMain = await quoteContent('/costs')
     assert.match(costsMain, /Regional HVAC Replacement Cost Examples/i, '/costs missing directory heading')
+    assert.match(costsMain, /role="search".*type="search".*Job type.*Find costs/is, 'Missing cost filters')
+    // A directory that only emits links after a search would orphan catalog pages.
+    const anchors = (codesMain + costsMain).matchAll(/<a\b[^>]*\shref="([^"]+)"/gi)
+    const links = new Set([...anchors].map(m => m[1]))
+    for (const path of expectedPaths) {
+      if (/^\/(codes|costs)\//.test(path)) assert(links.has(path), 'Missing directory link to ' + path)
+    }
   },
   async database() { assert.equal(JSON.parse(await get('/api/health')).dbConnected, true) },
   async carrier() {
@@ -169,6 +177,7 @@ const checks = {
       const html = await get(path)
       checkCanonical(html, path, canonical + path)
       assert.match(html, /<main\b/i, path + ' missing main content')
+      assert.doesNotMatch(html, /<meta\b[^>]*name="robots"[^>]*noindex/i, path + ' blocked from indexing')
     })
     console.log('Verified all ' + paths.length + ' sitemap URLs and canonical links.')
   },

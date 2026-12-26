@@ -19,18 +19,28 @@ export function generateMetadata(): Metadata {
 export default function QuoteAuditPage() {
   if (process.env.ENABLE_TYPED_REPORTS !== "true") notFound();
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
-      <div className="space-y-2 text-center">
-        <h1 className="text-3xl font-extrabold text-slate-950">HVAC Quote Scope Report</h1>
-        <p className="text-sm text-slate-600">
-          When you submit, this site receives your answers and creates a private report link. No file or account needed.
+    <div className="site-page site-narrow">
+      <section className="site-hero">
+        <nav aria-label="Breadcrumb">
+          <Link href="/">Home</Link>
+          <span aria-hidden="true">/</span>
+          <Link href="/quote-check">Quote checklist</Link>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">Private report</span>
+        </nav>
+        <h1>HVAC Quote Scope Report</h1>
+        <p>
+          Tell us what your quote includes. We’ll use your answers to create a free summary with a private link. No account or file needed.
+          {process.env.ENABLE_STRIPE_PAYMENTS === "true" && " The full report is a paid option."}
         </p>
-        <p className="text-sm text-slate-600">
+      </section>
+      <div className="site-content site-narrow">
+        <QuoteAuditForm />
+        <p className="text-center text-[#506573]">
           Prefer to keep your answers in this tab?{" "}
-          <Link href="/quote-check" className="font-semibold underline underline-offset-2">Use the printable quote checklist</Link>.
+          <Link href="/quote-check" className="site-link">Use the printable quote checklist</Link>.
         </p>
       </div>
-      <QuoteAuditForm />
     </div>
   );
 }

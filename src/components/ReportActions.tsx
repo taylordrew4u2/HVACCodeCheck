@@ -13,15 +13,15 @@ export function ReportActions({ allowBookmark }: { allowBookmark: boolean }) {
     }
   }
   return (
-    <div className="flex flex-wrap items-start gap-4 text-sm print:hidden">
-      <button type="button" className="rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white" onClick={() => window.print()}>
+    <div className="flex flex-wrap items-start gap-x-5 gap-y-2 text-sm print:hidden">
+      <button type="button" className="site-button-secondary" onClick={() => window.print()}>
         Print / Save PDF
       </button>
       {allowBookmark && (
-        <details className="max-w-md py-2">
-          <summary className="cursor-pointer font-semibold underline">Bookmark this private report</summary>
+        <details className="max-w-md py-3">
+          <summary className="site-link cursor-pointer">Bookmark this private report</summary>
           <p className="mt-2">Press ⌘D on Mac or Ctrl+D on Windows. On a phone, choose Add Bookmark from the browser’s menu or share sheet. Anyone with the saved link can open your report.</p>
-          <button type="button" onClick={copyReportLink} className="mt-2 underline">Copy private report link</button>
+          <button type="button" onClick={copyReportLink} className="site-link mt-3">Copy private report link</button>
           <p role="status">{copyStatus}</p>
         </details>
       )}

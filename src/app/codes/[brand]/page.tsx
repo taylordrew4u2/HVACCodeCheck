@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { jsonLd, brandFullLabel, brandShortLabel, equipmentLabel, severityBadgeMeta } from "@/lib/format";
+import { CodeSearch } from "@/components/CodeSearch";
+import { jsonLd, brandFullLabel, brandShortLabel } from "@/lib/format";
 import { listAllFaultCodes, listFaultCodesByBrand } from "@/lib/supabase";
 
 interface Props { params: Promise<{ brand: string }> }
@@ -50,51 +51,30 @@ export default async function BrandCodesPage({ params }: Props) {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="site-page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(collection) }} />
-      <div>
-        <nav className="text-sm text-slate-500">
-          <Link href="/" className="hover:text-slate-900">Home</Link> /{" "}
-          <Link href="/codes" className="hover:text-slate-900">Error Codes</Link> /{" "}
-          <span className="font-semibold text-slate-800">{fullTitle}</span>
+      <section className="site-hero">
+        <nav aria-label="Breadcrumb">
+          <Link href="/">Home</Link> / <Link href="/codes">Error Codes</Link> / <span aria-current="page">{fullTitle}</span>
         </nav>
-        <h1 className="mt-2 text-3xl font-extrabold text-slate-950">{fullTitle} HVAC Error Codes &amp; Blink Patterns</h1>
-        <p className="mt-2 text-slate-600">
-          Choose the {brandTitle} display or light pattern you saw. Check the model before using a meaning. Different controllers can use the same code.
-        </p>
-      </div>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {codes.map((c) => {
-          const sev = severityBadgeMeta(c.severity);
-          return (
-            <Link
-              key={c.id}
-              href={`/codes/${c.brand}/${c.code_slug}`}
-              className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-slate-900"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-lg font-extrabold text-slate-950">{brandTitle} {c.code_display}</span>
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${sev.pillCls}`}>
-                    {c.board_family ? c.severity === "diy_safe" ? "Operating status" : sev.shortLabel : "Model match needed"}
-                  </span>
-                </div>
-                <p className="mt-2 text-sm font-semibold text-slate-800">
-                  {c.board_family || "Model match needed"} &bull; {equipmentLabel(c.equipment_type)}
-                </p>
-              </div>
-              <p className="mt-2 text-sm text-slate-700">{c.meaning}</p>
-            </Link>
-          );
-        })}
-      </div>
-      <section className="space-y-2 rounded-xl border bg-white p-5">
-        <h2 className="text-lg font-bold">Comparing a replacement quote?</h2>
-        <Link href="/quote-check" className="mr-4 underline">Review the quote checklist</Link>
-        {process.env.ENABLE_TYPED_REPORTS === "true" && (
-          <Link href="/quote-check/audit" className="underline">Build a private scope report</Link>
-        )}
+        <h1>{fullTitle} error codes and blink patterns</h1>
+        <p>Choose the {brandTitle} display or light pattern you saw. Check the model before using a meaning. Different controllers can use the same code.</p>
       </section>
+      <div className="site-content">
+        <CodeSearch fixedBrand={brand} codes={codes.map(({ id, brand, board_family, equipment_type, code_display, code_slug, meaning, severity }) =>
+          ({ id, brand, board_family, equipment_type, code_display, code_slug, meaning, severity })
+        )} />
+        <section className="site-card">
+          <h2>Comparing a replacement quote?</h2>
+          <p className="mt-2 text-[#506573]">Check what the installer included for permits, sizing and warranties.</p>
+          <div className="site-actions mt-4">
+            <Link href="/quote-check" className="site-button">Open the quote checklist →</Link>
+            {process.env.ENABLE_TYPED_REPORTS === "true" && (
+              <Link href="/quote-check/audit" className="site-button-secondary" prefetch={false}>Get a private quote report</Link>
+            )}
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

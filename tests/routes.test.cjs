@@ -117,7 +117,8 @@ const codeSearch = once(() => load("components/CodeSearch.tsx", {
   react: require("react"), "react/jsx-runtime": require("react/jsx-runtime"),
   "next/link": { __esModule: true, default: RouterLink },
   get "@/lib/format"() { return format(); },
-}).CodeSearch);
+  get "@/components/HomeLookup"() { return homeLookup; },
+}));
 const homeLookup = load("components/HomeLookup.tsx", componentImports);
 const siteHeader = pathname => load("components/SiteHeader.tsx", {
   ...componentImports, "next/navigation": { usePathname: () => pathname },
@@ -130,10 +131,11 @@ const page = (file, catalog = seed) => load(file, {
   "@/components/CostFinder": costFinder,
   "@/components/QuoteChecklist": { QuoteChecklist: () => null },
   "@/components/QuoteAuditForm": { QuoteAuditForm: () => createElement("form", { "data-typed-form": "" }) },
-  "@/components/CodeSearch": { CodeSearch: (...args) => codeSearch()(...args) },
+  "@/components/CodeSearch": { CodeSearch: (...args) => codeSearch().CodeSearch(...args) },
   "@/components/HomeLookup": homeLookup,
   "@/components/SiteHeader": siteHeader("/codes"),
   "./home.css": {},
+  "./site.css": {},
   "./globals.css": {},
   get "@/lib/format"() { return format(); },
 });
@@ -411,6 +413,35 @@ test("home search matches model-specific codes, blink synonyms and exact counts"
   assert.deepEqual(results("NotARealCode"), []);
   for (const c of seed.fault_codes) {
     assert.ok(results(c.code_display, c.brand).includes(c.brand + "/" + c.code_slug), c.code_slug);
+  }
+});
+
+test("directory filters match exact display codes, blink synonyms, equipment and symptoms", () => {
+  const find = (query, brand = "", equipment = "") =>
+    codeSearch().searchDirectory(seed.fault_codes, query, brand, equipment);
+  const results = (...args) => find(...args).map(c => c.brand + "/" + c.code_slug).sort();
+  assert.deepEqual(results("Fujitsu 12"), ["fujitsu/code-12"]);
+  assert.deepEqual(results("Mitsubishi 12"), []);
+  assert.deepEqual(results("5 flashes"), results("5 blinks"));
+  assert.deepEqual(results("5 flashes", "trane", "furnace"), ["trane/5-blinks"]);
+  assert.deepEqual(results("5 flashes", "trane", "mini_split"), []);
+  const matches = find("pressure switch", "carrier");
+  assert.ok(matches.length && matches.every(c => c.brand === "carrier" && /pressure switch/i.test(c.meaning)));
+  assert.equal(find("").length, seed.fault_codes.length);
+});
+
+test("shared navigation identifies the current directory and keeps the menu keyboard accessible", () => {
+  for (const [path, target, current] of [
+    ["/codes/carrier/code-33", "/codes", "location"],
+    ["/costs", "/costs", "page"],
+    ["/quote-check/audit", "/quote-check/audit", "page"],
+  ]) {
+    const header = renderToStaticMarkup(createElement(siteHeader(path).SiteHeader, { typedReportsEnabled: true }));
+    assert.match(header, /<button[^>]*aria-expanded="false"[^>]*aria-controls="primary-links"/);
+    assert.match(header, /<nav id="primary-links" aria-label="Main"/);
+    const active = header.match(/<a [^>]*aria-current="[^"]+"[^>]*>/g);
+    assert.equal(active.length, 1);
+    assert.ok(active[0].includes('href="' + target + '"') && active[0].includes('aria-current="' + current + '"'));
   }
 });
 
@@ -821,7 +852,9 @@ test("the report form page does not exist until typed reports are switched on, a
   assert.match(html, /data-typed-form/);
   assert.match(html, /href="\/quote-check"/);
   // Payments can be off while the form is on, so the page promises no price and no unlock.
-  assert.doesNotMatch(html, /\$\d|unlock|upload/i);
+  assert.doesNotMatch(html, /\$\d|unlock|upload|paid option/i);
+  env.ENABLE_STRIPE_PAYMENTS = "true";
+  assert.match(renderToStaticMarkup(Page()), /free summary.*paid option/);
 });
 
 test("the sitemap lists neither the report form nor any private report page", async () => {
@@ -928,16 +961,20 @@ test("brand collection data lists each code and the report link follows its feat
 test("cost finder matches ZIP prefixes and compares each quote to the local installed range", () => {
   const city = seed.city_cost_benchmarks[0];
   const zip = city.zip_prefixes[0] + "01";
-  function results(inputZip, quote) {
-    const fields = [inputZip, quote];
+  function results(location, quote, job = "") {
+    const fields = [location, quote, job, false];
     const { CostFinder } = load("components/CostFinder.tsx", {
-      ...componentImports, react: { useState: () => [fields.shift(), () => {}] },
+      ...componentImports, react: { useState: () => [fields.shift(), () => {}], useEffect() {} },
     });
     return renderToStaticMarkup(createElement(CostFinder, { cities: [city] }));
   }
   assert.match(results("12", ""), /five-digit/);
   assert.match(results("00000", ""), /No published benchmark/);
   assert.match(results(zip, ""), new RegExp(city.city_display));
+  for (const location of [city.city_display + ", " + city.state_display, city.state_display.toLowerCase(), city.state_slug.replaceAll("-", " ")]) {
+    assert.match(results(location, "", city.service_type), /1 matching example/);
+    assert.match(results(location, "", "unavailable"), /No examples match/);
+  }
   assert.doesNotMatch(results(zip, ""), /Your quote is/);
   assert.match(results(zip, "-1"), /greater than zero/);
   for (const [amount, expected] of [[city.range_low_usd - 1, "below"], [city.range_low_usd, "within"],

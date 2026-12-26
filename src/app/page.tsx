@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HomeLookup } from "@/components/HomeLookup";
-import "./home.css";
 import { BRAND_CATALOG, serviceShortLabel } from "@/lib/format";
 import { listAllCityBenchmarks, listAllFaultCodes } from "@/lib/supabase";
 import type { CityCostBenchmark } from "@/lib/types";

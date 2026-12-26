@@ -9,7 +9,7 @@ export const metadata = { robots: { index: false, follow: false } };
 
 export default async function CheckoutReturn({ searchParams }: { searchParams: Promise<{ ref?: string }> }) {
   const { ref: id } = await searchParams;
-  const fallback = <p>Reopen your original private report link to check your payment.</p>;
+  const fallback = <p className="site-card mx-auto my-10 w-[90%] max-w-xl">Reopen your original private report link to check your payment.</p>;
   if (typeof id !== "string" || !UUID.test(id)) return fallback;
   const value = (await cookies()).get(RETURN_COOKIE + id)?.value ?? "";
   if (returnId(value) !== id) return fallback;
@@ -20,12 +20,12 @@ export default async function CheckoutReturn({ searchParams }: { searchParams: P
     data = result.data;
   } catch {
     diagnostic("report_lookup_failed");
-    return <p>Payment status is temporarily unavailable. Refresh shortly. Please avoid paying again.</p>;
+    return <p role="alert" className="site-card mx-auto my-10 w-[90%] max-w-xl">Payment status is temporarily unavailable. Refresh shortly. Please avoid paying again.</p>;
   }
   if (!data || !validReturn(value, data.access_token)) return fallback;
   return (
     <>
-      {!data.is_paid && <p>If you paid, check your payment status below. You can also reopen your original private link.</p>}
+      {!data.is_paid && <p className="mx-auto mt-6 w-[90%] max-w-[740px] rounded-xl border border-amber-200 bg-amber-50 p-4">If you paid, check your payment status below. You can also reopen your original private link.</p>}
       <Report readOnly audit={data as unknown as QuoteAuditRow} />
     </>
   );

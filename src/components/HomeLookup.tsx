@@ -16,7 +16,7 @@ function normalize(text: string) {
     .replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-export function findGuides(codes: Guide[], query: string, brand: string) {
+export function findGuides<T extends Guide>(codes: T[], query: string, brand: string) {
   const terms = normalize(query).split(" ").filter(t => t && !["code", "error", "light", "times"].includes(t));
   return codes.filter(c => {
     if (brand && c.brand !== brand) return false;

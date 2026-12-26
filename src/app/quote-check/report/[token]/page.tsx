@@ -19,7 +19,7 @@ export default async function QuoteReportPage({ params }: { params: Promise<{ to
     if (result.error) throw result.error;
   } catch {
     diagnostic("report_lookup_failed");
-    return <p>Your report is temporarily unavailable. Please retry using this same link.</p>;
+    return <p role="alert" className="site-card mx-auto my-10 w-[90%] max-w-xl">Your report is temporarily unavailable. Please retry using this same link.</p>;
   }
   if (!result.data) notFound();
 

@@ -1,182 +1,166 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { BRAND_CATALOG, brandShortLabel, equipmentLabel, severityBadgeMeta } from "@/lib/format";
+import { findGuides } from "@/components/HomeLookup";
+import { BRAND_CATALOG, brandFullLabel, brandShortLabel, equipmentLabel, severityBadgeMeta } from "@/lib/format";
 import type { FaultCode } from "@/lib/types";
 
 type SearchCode = Pick<FaultCode, "id" | "brand" | "board_family" | "equipment_type" | "code_display" | "code_slug" | "meaning" | "severity">;
 
-const EQUIPMENT_OPTIONS: { value: string; label: string }[] = [
-  { value: "all", label: "All equipment" },
+const equipmentOptions = [
   { value: "furnace", label: "Furnace" },
   { value: "ac", label: "Central AC" },
   { value: "heat_pump", label: "Heat pump" },
   { value: "mini_split", label: "Mini-split" },
 ];
 
-function balancedFeatured(codes: SearchCode[], perBrand = 2): SearchCode[] {
-  const picked: SearchCode[] = [];
-  for (const b of BRAND_CATALOG) {
-    const matches = codes.filter((c) => c.brand === b.slug).slice(0, perBrand);
-    picked.push(...matches);
-  }
-  return picked.length > 0 ? picked : codes.slice(0, 12);
+// The directory also accepts model names and symptoms. Never turn part of a
+// model number into a match for a short display code such as 12 or dF.
+export function searchDirectory(codes: SearchCode[], query: string, brand: string, equipment: string) {
+  const candidates = codes.filter(c => (!equipment || equipment === c.equipment_type) && (!brand || c.brand === brand));
+  if (!query.trim()) return candidates;
+  const exact = findGuides(candidates, query, "");
+  if (exact.length) return exact;
+  const words = query.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  if (!words.length || words.some(w => w.length < 3 || /^\d+$/.test(w))) return [];
+  return candidates.filter(c => {
+    const text = [brandFullLabel(c.brand), c.meaning, c.board_family, equipmentLabel(c.equipment_type)].join(" ").toLowerCase();
+    return words.every(w => w.length > 3 && !/\d/.test(w)
+      ? text.includes(w)
+      : text.split(/[^a-z0-9]+/).includes(w));
+  });
+}
+
+function GuideList({ codes }: { codes: SearchCode[] }) {
+  return (
+    <ul className="grid gap-3 md:grid-cols-2">
+      {codes.map(c => {
+        const severity = severityBadgeMeta(c.severity);
+        return (
+          <li key={c.id} className="min-w-0">
+            <Link
+              href={`/codes/${c.brand}/${c.code_slug}`}
+              prefetch={false}
+              className="block h-full rounded-2xl border border-[#d9e1e4] bg-white p-5 transition hover:border-[#52788f] hover:shadow-sm"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="text-lg tracking-tight">{brandShortLabel(c.brand)} {c.code_display}</strong>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${severity.pillCls}`}>
+                  {c.board_family ? c.severity === "diy_safe" ? "Operating status" : severity.shortLabel : "Model match needed"}
+                </span>
+              </div>
+              <p className="mt-2 text-sm font-medium text-[#506573]">
+                {equipmentLabel(c.equipment_type)}{c.board_family && <> · {c.board_family}</>}
+              </p>
+              <p className="mt-2 text-[15px] leading-relaxed">{c.meaning}</p>
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 export function CodeSearch({
   codes,
   defaultShowAll = false,
+  fixedBrand,
 }: {
   codes: SearchCode[];
   defaultShowAll?: boolean;
+  fixedBrand?: string;
 }) {
-  const searchId = useId();
   const [query, setQuery] = useState("");
-  const [brand, setBrand] = useState("all");
-  const [equipment, setEquipment] = useState("all");
+  const [brand, setBrand] = useState("");
+  const [equipment, setEquipment] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const filtering = !!(query.trim() || brand || equipment);
+  const filtered = useMemo(() => searchDirectory(codes, query, brand, equipment), [codes, query, brand, equipment]);
 
-  const trimmed = query.trim().toLowerCase();
-  const isFiltering = trimmed.length > 0 || brand !== "all" || equipment !== "all";
-
-  const filtered = useMemo(() => {
-    if (!isFiltering && !defaultShowAll) {
-      return balancedFeatured(codes, 2);
-    }
-    const tokens = trimmed ? trimmed.split(/\s+/).filter(Boolean) : [];
-    return codes.filter((c) => {
-      if (brand !== "all" && c.brand !== brand) return false;
-      if (equipment !== "all" && c.equipment_type !== equipment) return false;
-      if (!tokens.length) return true;
-      const haystack = [
-        c.brand,
-        brandShortLabel(c.brand),
-        c.code_display,
-        c.code_slug.replace(/-/g, " "),
-        c.meaning,
-        c.board_family || "",
-        equipmentLabel(c.equipment_type),
-      ]
-        .join(" ")
-        .toLowerCase();
-      return tokens.every((t) => haystack.includes(t));
-    });
-  }, [codes, isFiltering, defaultShowAll, trimmed, brand, equipment]);
+  function reset() {
+    setQuery("");
+    setBrand("");
+    setEquipment("");
+    input.current?.focus();
+  }
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
-          <div className="sm:col-span-6">
-            <label htmlFor={searchId} className="block text-xs font-bold uppercase tracking-wide text-slate-600">
-              Search Error Code, Blink Pattern, or Symptom
-            </label>
-            <input
-              id={searchId}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="e.g. Code 33, E250, U4, 5 blinks, flame sensor, pressure switch"
-              className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
-            />
-          </div>
-          <div className="sm:col-span-3">
-            <label className="block text-xs font-bold uppercase tracking-wide text-slate-600">
-              Manufacturer
-              <select
-                value={brand}
-                onChange={(e) => setBrand(e.target.value)}
-                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none"
-              >
-                <option value="all">All {BRAND_CATALOG.length} brands</option>
-                {BRAND_CATALOG.map((b) => (
-                  <option key={b.slug} value={b.slug}>
-                    {b.name}
-                  </option>
-                ))}
+    <div className="grid min-w-0 grid-cols-1 gap-5">
+      <noscript>Live filters require JavaScript. You can still browse the guides below.</noscript>
+      <div className="site-card" role="search" aria-label="Filter code guides">
+        <div className={`grid grid-cols-2 gap-3 ${fixedBrand ? "md:grid-cols-3" : "md:grid-cols-4"}`}>
+          <label className="col-span-2 min-w-0 text-sm font-semibold">
+            Code, blink pattern or symptom
+            <input ref={input} type="search" value={query} onChange={e => setQuery(e.target.value)}
+              autoCorrect="off" autoComplete="off" spellCheck={false}
+              placeholder="Try 33 or 5 blinks" className="site-field mt-1.5 w-full" />
+          </label>
+          {!fixedBrand && (
+            <label className="min-w-0 text-sm font-semibold">
+              Brand
+              <select value={brand} onChange={e => setBrand(e.target.value)} className="site-field mt-1.5 w-full">
+                <option value="">All brands</option>
+                {BRAND_CATALOG.map(b => <option key={b.slug} value={b.slug}>{b.name}</option>)}
               </select>
             </label>
-          </div>
-          <div className="sm:col-span-3">
-            <label className="block text-xs font-bold uppercase tracking-wide text-slate-600">
-              Equipment
-              <select
-                value={equipment}
-                onChange={(e) => setEquipment(e.target.value)}
-                className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none"
-              >
-                {EQUIPMENT_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          )}
+          <label className={`min-w-0 text-sm font-semibold ${fixedBrand ? "col-span-2 md:col-span-1" : ""}`}>
+            Equipment
+            <select value={equipment} onChange={e => setEquipment(e.target.value)} className="site-field mt-1.5 w-full">
+              <option value="">All types</option>
+              {equipmentOptions.filter(opt => codes.some(c => c.equipment_type === opt.value)).map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+          </label>
         </div>
-
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600" aria-live="polite">
-          <span>
-            {isFiltering || defaultShowAll
-              ? `Showing ${filtered.length} of ${codes.length} code guides`
-              : `Showing ${filtered.length} common fault lookups across all ${BRAND_CATALOG.length} brands (${codes.length} total in catalog)`}
-          </span>
-          {isFiltering ? (
-            <button
-              type="button"
-              onClick={() => {
-                setQuery("");
-                setBrand("all");
-                setEquipment("all");
-              }}
-              className="font-semibold text-slate-900 underline underline-offset-2 hover:text-amber-700"
-            >
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-[#506573]">
+          <span role="status">{filtering ? `${filtered.length} of ${codes.length} guides` : "Results update as you type."}</span>
+          {filtering ? (
+            <button type="button" className="site-link" onClick={reset}>
               Reset filters
             </button>
-          ) : !defaultShowAll ? (
-            <Link href="/codes" className="font-semibold text-slate-900 underline underline-offset-2 hover:text-amber-700">
-              Browse all {codes.length} fault codes &rarr;
-            </Link>
-          ) : null}
+          ) : fixedBrand ? <Link href="/codes" className="site-link">All brands</Link> : null}
         </div>
       </div>
 
-      {filtered.length > 0 ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((c) => {
-            const sev = severityBadgeMeta(c.severity);
-            return (
-              <Link
-                key={c.id}
-                href={`/codes/${c.brand}/${c.code_slug}`}
-                className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-slate-900"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 text-xs font-bold uppercase text-slate-500">
-                    <span>
-                      {brandShortLabel(c.brand)} &bull; {equipmentLabel(c.equipment_type)}
-                    </span>
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold normal-case ${sev.pillCls}`}>
-                      {c.board_family ? c.severity === "diy_safe" ? "Operating status" : sev.shortLabel : "Model match needed"}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 font-bold text-slate-950">
-                    {c.code_display} &mdash; {c.meaning}
-                  </p>
-                </div>
-                {c.board_family && (
-                  <p className="mt-2 text-xs text-slate-500">{c.board_family}</p>
-                )}
-              </Link>
-            );
-          })}
-        </div>
+      {filtering || fixedBrand ? (
+        filtered.length ? <GuideList codes={filtered} /> : (
+          <div className="site-card">
+            <h2>No matching guides</h2>
+            <p className="mt-2 text-[#506573]">
+              Try the code alone or{" "}
+              {fixedBrand ? <Link href="/codes" className="site-link">browse all brands</Link> :
+                <button type="button" className="site-link" onClick={reset}>browse by brand</button>}.
+            </p>
+          </div>
+        )
       ) : (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
-          No matching diagnostic code found for that filter. Try searching by flash count (for example,{" "}
-          <span className="font-semibold text-slate-900">3 flashes</span> or{" "}
-          <span className="font-semibold text-slate-900">code 33</span>) or reset filters to browse by manufacturer.
-        </div>
+        <section className="space-y-3">
+          <h2>Browse by brand</h2>
+          <div className={defaultShowAll ? "space-y-2" : "site-actions"}>
+            {BRAND_CATALOG.map(b => {
+              const guides = codes.filter(c => c.brand === b.slug);
+              if (!defaultShowAll) {
+                return <Link key={b.slug} href={`/codes/${b.slug}`} className="site-button-secondary">{b.name} →</Link>;
+              }
+              return (
+                <details key={b.slug} className="group rounded-2xl border border-[#d9e1e4] bg-white open:bg-[#f0f5f7]">
+                  <summary className="flex cursor-pointer items-center gap-3 px-5 py-4 hover:underline">
+                    <strong className="mr-auto">{b.name}</strong>
+                    <span className="whitespace-nowrap text-sm text-[#506573]">{guides.length} guides</span>
+                    <svg className="h-5 w-5 shrink-0 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m5 9 7 7 7-7" /></svg>
+                  </summary>
+                  <div className="space-y-3 px-4 pb-4">
+                    <Link className="site-link" href={`/codes/${b.slug}`}>View all {b.shortName} codes →</Link>
+                    <GuideList codes={guides} />
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+        </section>
       )}
     </div>
   );

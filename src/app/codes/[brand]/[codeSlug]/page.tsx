@@ -90,86 +90,77 @@ export default async function FaultCodeDetailPage({ params }: Props) {
   ];
 
   return (
-    <article className="space-y-6">
+    <article className="site-page">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(structuredData) }} />
-      <nav className="text-sm text-slate-500">
-        <Link href="/" className="hover:text-slate-900">Home</Link> /{" "}
-        <Link href="/codes" className="hover:text-slate-900">Error Codes</Link> /{" "}
-        <Link href={`/codes/${code.brand}`} className="hover:text-slate-900">{brandName} Codes</Link> /{" "}
-        <span className="font-semibold text-slate-800">{code.code_display}</span>
-      </nav>
-
-      <header className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-center gap-2">
+      <section className="site-hero">
+        <nav aria-label="Breadcrumb">
+          <Link href="/">Home</Link> / <Link href="/codes">Error Codes</Link> /{" "}
+          <Link href={`/codes/${code.brand}`}>{brandName}</Link> / <span aria-current="page">{code.code_display}</span>
+        </nav>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           {critical && <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-bold text-red-900">Critical Safety</span>}
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+          <span className="rounded-full bg-[#e9f1f5] px-3 py-1 text-xs font-semibold text-[#132b3a]">
             {source ? "Model-specific meaning" : "Meaning unconfirmed"}
           </span>
         </div>
-        <h1 className="mt-3 text-3xl font-extrabold text-slate-950">{meaning.question}</h1>
-        <p className="mt-3 leading-relaxed text-slate-800">{meaning.answer}</p>
+        <h1>{meaning.question}</h1>
+        <p>{meaning.answer}</p>
         {source && (
-          <p className="mt-3 text-sm">
-            <a href={source.href} rel="noreferrer" className="font-semibold text-slate-700 underline underline-offset-2 hover:text-slate-950">
-              {source.label}
-            </a>
-          </p>
+          <a href={source.href} rel="noreferrer" className="mt-3 inline-block text-sm font-semibold text-white underline underline-offset-4">
+            {source.label}
+          </a>
         )}
-      </header>
-
-      <section className="rounded-xl border-2 border-red-300 bg-red-50 p-5 text-red-950">
-        <h2 className="text-lg font-extrabold">{emergency.question}</h2>
-        <p className="mt-2 leading-relaxed">{emergency.answer}</p>
-        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold underline underline-offset-2">
-          <a href="https://www.phmsa.dot.gov/safety-awareness/pipeline/pipeline-leak-recognition-and-what-do">PHMSA gas leak guidance</a>
-          <a href="https://www.cpsc.gov/safety-education/safety-guides/carbon-monoxide/carbon-monoxide-fact-sheet">CPSC carbon monoxide guidance</a>
-        </div>
       </section>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        {critical && (
-          <>
-            <h2 className="text-xl font-bold text-red-900">Immediate Precautions</h2>
-            <p className="mt-2 text-slate-800">Stay clear of the equipment. Do not restart it. Contact a licensed HVAC technician immediately from a safe location.</p>
-            <p className="mt-2 text-sm text-slate-700">A Critical Safety Lockout stops operation automatically. A warning alone cannot tell you whether the equipment has stopped or is safe to approach.</p>
-          </>
-        )}
-        <h2 className={`text-xl font-bold text-slate-900 ${critical ? "mt-5" : ""}`}>What to share with a technician</h2>
-        <p className="mt-2 text-sm text-slate-700">Once everyone is safe, use what you already saw and any paperwork you have. Leave panels closed and avoid testing or resetting the equipment.</p>
-        <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-700">
-          {code.safe_first_checks.map((step, index) => <li key={index}>{step}</li>)}
-        </ul>
-        <p className="mt-3 text-sm font-medium text-slate-800">Ask which manual applies to your model and what evidence supports any recommended repair.</p>
-      </section>
-
-      <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
-        <h2 className="text-lg font-bold text-slate-900">Comparing a replacement quote?</h2>
-        <p className="mt-1 text-sm text-slate-700">Use the nine-item checklist to review permits, equipment sizing, warranty registration and other details in your written quote.</p>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Link href="/quote-check" className="inline-block rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800">
-            Open the quote checklist &rarr;
-          </Link>
-          {typedReportsEnabled && (
-            <Link href="/quote-check/audit" className="inline-block rounded-lg border border-slate-900 bg-white px-4 py-2.5 text-sm font-bold text-slate-900 hover:bg-slate-100">
-              Build a private quote scope report &rarr;
-            </Link>
-          )}
-        </div>
-      </section>
-
-      {siblings.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="text-lg font-bold text-slate-900">Other {brandName} codes</h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {siblings.slice(0, 6).map((s) => (
-              <Link key={s.id} href={`/codes/${s.brand}/${s.code_slug}`} className="rounded-lg border border-slate-200 bg-white p-3.5 text-sm hover:border-slate-900">
-                <span className="font-bold text-slate-900">{brandName} {s.code_display}</span>
-                <p className="mt-1 text-xs text-slate-600">{equipmentLabel(s.equipment_type)}</p>
-              </Link>
-            ))}
+      <div className="site-content">
+        <section className="rounded-2xl border-2 border-red-300 bg-red-50 p-5 text-red-950">
+          <h2 className="text-lg font-extrabold">{emergency.question}</h2>
+          <p className="mt-2 leading-relaxed">{emergency.answer}</p>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold underline underline-offset-2">
+            <a href="https://www.phmsa.dot.gov/safety-awareness/pipeline/pipeline-leak-recognition-and-what-do">PHMSA gas leak guidance</a>
+            <a href="https://www.cpsc.gov/safety-education/safety-guides/carbon-monoxide/carbon-monoxide-fact-sheet">CPSC carbon monoxide guidance</a>
           </div>
         </section>
-      )}
+
+        <section className="site-card">
+          {critical && (
+            <>
+              <h2 className="!text-red-900">Immediate Precautions</h2>
+              <p className="mt-2 text-slate-800">Stay clear of the equipment. Do not restart it. Contact a licensed HVAC technician immediately from a safe location.</p>
+              <p className="mt-2 text-sm text-slate-700">A Critical Safety Lockout stops operation automatically. A warning alone cannot tell you whether the equipment has stopped or is safe to approach.</p>
+            </>
+          )}
+          <h2 className={`text-xl font-bold text-slate-900 ${critical ? "mt-5" : ""}`}>What to share with a technician</h2>
+          <p className="mt-2 text-sm text-slate-700">Once everyone is safe, use what you already saw and any paperwork you have. Leave panels closed and avoid testing or resetting the equipment.</p>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-700">
+            {code.safe_first_checks.map((step, index) => <li key={index}>{step}</li>)}
+          </ul>
+          <p className="mt-3 text-sm font-medium text-slate-800">Ask which manual applies to your model and what evidence supports any recommended repair.</p>
+        </section>
+
+        <section className="site-card">
+          <h2>Comparing a replacement quote?</h2>
+          <p className="mt-2 text-[#506573]">Check what the installer included for permits, sizing and warranties.</p>
+          <div className="site-actions mt-4">
+            <Link href="/quote-check" className="site-button">Open the quote checklist →</Link>
+            {typedReportsEnabled && (
+              <Link href="/quote-check/audit" className="site-button-secondary" prefetch={false}>Get a private quote report</Link>
+            )}
+          </div>
+        </section>
+        {siblings.length > 0 && (
+          <section className="space-y-3">
+            <h2 className="text-lg font-bold text-[#132b3a]">Other {brandName} codes</h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {siblings.slice(0, 6).map((s) => (
+                <Link key={s.id} href={`/codes/${s.brand}/${s.code_slug}`} className="rounded-xl border border-[#d9e1e4] bg-white p-4 text-sm hover:border-[#52788f]">
+                  <span className="font-bold text-slate-900">{brandName} {s.code_display}</span>
+                  <p className="mt-1 text-xs text-slate-600">{equipmentLabel(s.equipment_type)}</p>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
     </article>
   );
 }

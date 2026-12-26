@@ -76,7 +76,7 @@ export function UnlockButton({ token, expectedCents, label = "Unlock Full Audit 
 
   return (
     <div className="space-y-2">
-      <button type="button" onClick={startCheckout} disabled={!!progress} className="w-full rounded-xl bg-amber-500 px-6 py-3.5 text-base font-extrabold text-slate-950 shadow hover:bg-amber-400 disabled:opacity-60 sm:w-auto">
+      <button type="button" onClick={startCheckout} disabled={!!progress} className="site-button w-full disabled:opacity-60 sm:w-auto">
         {progress || label}
       </button>
       {err && <p role="alert" className="text-sm text-red-800">{err}</p>}

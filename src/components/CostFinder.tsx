@@ -1,90 +1,139 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { CityCostBenchmark } from "@/lib/types";
 import { serviceLabel } from "@/lib/format";
 
+type Example = Omit<CityCostBenchmark, "key_price_drivers">;
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const jobs = ["ac-replacement", "furnace-replacement", "heat-pump-install"];
+const examples = ["Los Angeles", "Miami", "85016"];
+const normalize = (text: string) => text.toLowerCase().replace(/\./g, "").replace(/[,\s-]+/g, " ").trim();
 
-const FL_CA_QUICK_ZIPS = [
-  { label: "Los Angeles (90012)", zip: "90012" },
-  { label: "Irvine / OC (92618)", zip: "92618" },
-  { label: "San Diego (92101)", zip: "92101" },
-  { label: "Oakland / East Bay (94612)", zip: "94612" },
-  { label: "Sacramento (95814)", zip: "95814" },
-  { label: "Palm Springs (92262)", zip: "92262" },
-  { label: "Miami (33101)", zip: "33101" },
-  { label: "Fort Lauderdale (33301)", zip: "33301" },
-  { label: "West Palm Beach (33401)", zip: "33401" },
-  { label: "Tampa (33602)", zip: "33602" },
-  { label: "Orlando (32801)", zip: "32801" },
-  { label: "Naples (34102)", zip: "34102" },
-  { label: "Sarasota (34236)", zip: "34236" },
-  { label: "Jacksonville (32202)", zip: "32202" },
-] as const;
-
-export function CostFinder({ cities }: { cities: CityCostBenchmark[] }) {
-  const [zip, setZip] = useState("");
+export function CostFinder({ cities, children }: { cities: Example[]; children?: ReactNode }) {
+  const [location, setLocation] = useState("");
   const [quote, setQuote] = useState("");
-  const prefixCount = new Set(cities.flatMap(city => city.zip_prefixes)).size;
-  const validZip = /^\d{5}$/.test(zip);
-  const matches = validZip ? cities.filter(city => city.zip_prefixes.includes(zip.slice(0, 3))) : [];
+  const [job, setJob] = useState("");
+  const [showAll, setShowAll] = useState(false);
+
+  // Bookmarks to the old service sections now select the matching job.
+  useEffect(() => {
+    function openService() {
+      const service = window.location.hash.slice(1);
+      if (!jobs.includes(service)) return;
+      setLocation("");
+      setJob(service);
+      requestAnimationFrame(() => document.getElementById("cost-results")?.focus());
+    }
+    openService();
+    window.addEventListener("hashchange", openService);
+    return () => window.removeEventListener("hashchange", openService);
+  }, []);
+
+  const query = normalize(location);
+  const zip = /^\d/.test(query);
+  const invalidZip = zip && !/^\d{5}$/.test(query);
+  const active = !!(query || job || showAll);
+  const stateOnly = query.length === 2 && cities.some(c => c.state_display.toLowerCase() === query);
+  const matches = !active || invalidZip ? [] : cities.filter(c => {
+    if (job && job !== c.service_type) return false;
+    if (zip) return c.zip_prefixes.includes(query.slice(0, 3));
+    if (!query) return true;
+    const state = c.state_display.toLowerCase();
+    if (stateOnly) return state === query;
+    return normalize(c.city_display + " " + state).includes(query)
+      || normalize(c.city_display + " " + c.state_slug).includes(query);
+  });
   const amount = Number(quote);
   const hasQuote = quote !== "" && Number.isFinite(amount) && amount > 0;
-  const showQuickPicks = cities.some(c => c.state_slug === "california" || c.state_slug === "florida");
-  const fieldStyle = "mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2";
+
+  function find() {
+    setShowAll(true);
+    requestAnimationFrame(() => document.getElementById("cost-results")?.focus());
+  }
 
   return (
-    <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
-      <h2 className="text-xl font-bold">Find cost examples by ZIP code</h2>
-      <p className="text-sm text-slate-600">
-        We use only the first three digits to match one of {prefixCount} ZIP prefixes. Some groups span much of a state,
-        so the city shown may be far from your home. Available services vary by prefix. Compare your total only with an example for the same job.
-      </p>
-      {showQuickPicks && (
-        <div className="space-y-2">
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-            Quick-select high-volume California &amp; Florida markets:
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {FL_CA_QUICK_ZIPS.map((preset) => (
-              <button
-                key={preset.zip}
-                type="button"
-                onClick={() => setZip(preset.zip)}
-                className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition ${
-                  zip === preset.zip
-                    ? "border-slate-900 bg-slate-900 text-white"
-                    : "border-slate-300 bg-slate-50 text-slate-700 hover:border-slate-900 hover:bg-white"
-                }`}
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
+    <>
+      <section className="site-hero">
+        <nav aria-label="Breadcrumb"><Link href="/">Home</Link> / <span aria-current="page">Cost examples</span></nav>
+        <h1>Regional HVAC Replacement Cost Examples</h1>
+        <p>Find a sample installed price range for central AC, a gas furnace or a heat pump.</p>
+        <noscript><a href="#states" className="mt-4 inline-block underline">Browse all examples by state</a></noscript>
+        <form action="#cost-results" role="search" className="mt-6 grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+          onSubmit={e => { e.preventDefault(); find(); }}>
+          <label className="min-w-0 text-sm font-semibold">City, state or ZIP code
+            <input className="site-field mt-1 block w-full" id="cost-location" type="search" autoComplete="off"
+              placeholder="Miami, FL or 33101" value={location}
+              onChange={e => { setLocation(e.target.value); setShowAll(false); }} />
+          </label>
+          <label className="min-w-0 text-sm font-semibold">Job type
+            <select className="site-field mt-1 block w-full" value={job} onChange={e => { setJob(e.target.value); setShowAll(false); }}>
+              <option value="">All jobs</option>
+              {jobs.map(s => <option key={s} value={s}>{serviceLabel(s)}</option>)}
+            </select>
+          </label>
+          <button className="site-button" type="submit">Find costs →</button>
+        </form>
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+          Try {examples.map(example => (
+            <button key={example} className="rounded-full border border-white/40 px-3 py-2 hover:bg-white/10"
+              onClick={() => { setLocation(example); setJob(""); find(); }}>{example}</button>
+          ))}
         </div>
-      )}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label>ZIP code<input className={fieldStyle} inputMode="numeric" maxLength={5} autoComplete="postal-code" value={zip} onChange={e => setZip(e.target.value)} /></label>
-        <label>Quote total in dollars (optional)<input className={fieldStyle} type="number" min="0.01" step="0.01" value={quote} onChange={e => setQuote(e.target.value)} /></label>
+      </section>
+
+      <div className="site-content">
+        <section aria-labelledby="cost-results">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="cost-results" tabIndex={-1} className="scroll-mt-6 text-2xl font-bold tracking-tight" aria-live="polite">
+              {active ? matches.length + (matches.length === 1 ? " matching example" : " matching examples") : "How to read these ranges"}
+            </h2>
+            {active && <button className="site-link" onClick={() => {
+              setLocation(""); setJob(""); setQuote(""); setShowAll(false); document.getElementById("cost-location")?.focus();
+            }}>Clear filters</button>}
+          </div>
+          <p className="mt-2 max-w-3xl text-[#506573]">
+            These examples assume a standard residential installation and exclude major ductwork and electrical panel upgrades.
+            We have no verified local bid data behind these figures.
+          </p>
+          {(!active || zip) && <p className="mt-2 max-w-3xl text-sm text-[#506573]">
+            ZIP matches use only the first three digits. The listed city may be far from your home. Available services vary by prefix.
+          </p>}
+          {active && !matches.length && <p className="mt-4 font-semibold" role="status">
+            {invalidZip ? "Enter a five-digit ZIP code." : zip ? "No published benchmark matches this ZIP and job type." : "No examples match these filters."}
+            {" "}Try another city, select All jobs or browse by state below.
+          </p>}
+          {matches.length > 0 && (
+            <>
+              <div className="my-5 flex flex-wrap items-end gap-3">
+                <label className="min-w-0 text-sm font-semibold">Quote total in dollars (optional)
+                  <input className="site-field mt-1 block w-full" type="number" min="0.01" step="0.01" inputMode="decimal"
+                    placeholder="e.g. 11500" value={quote} onChange={e => setQuote(e.target.value)} />
+                </label>
+                <p className="max-w-sm text-sm text-[#506573]">Compare only the same job. Your total stays in this tab.</p>
+              </div>
+              {quote && !hasQuote && <p className="mb-4 text-sm text-red-800" role="alert">Enter a quote total greater than zero.</p>}
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {matches.map(c => {
+                  const comparison = amount < c.range_low_usd ? "below" : amount > c.range_high_usd ? "above" : "within";
+                  return (
+                    <Link key={c.id} className="site-card hover:ring-2 hover:ring-[#506573]" prefetch={false}
+                      href={`/costs/${c.service_type}/${c.state_slug}/${c.city_slug}`}>
+                      <h3 className="text-lg font-bold">{c.city_display}, {c.state_display}</h3>
+                      <p className="text-sm text-[#506573]">{serviceLabel(c.service_type)}</p>
+                      <p className="mt-3 text-xl font-bold">{usd.format(c.range_low_usd)} – {usd.format(c.range_high_usd)}</p>
+                      {hasQuote && <p className="mt-1 text-sm">Your quote is {comparison} this range.</p>}
+                      <span className="site-link mt-3 inline-block text-sm">View example →</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </section>
+        {children}
       </div>
-      <div aria-live="polite" className="space-y-3">
-        {zip && !validZip && <p>Enter a five-digit ZIP code.</p>}
-        {quote && !hasQuote && <p>Enter a quote total greater than zero.</p>}
-        {validZip && !matches.length && <p>No published benchmark covers this ZIP prefix. Browse the cities below.</p>}
-        {matches.map(city => {
-          const comparison = amount < city.range_low_usd ? "below" : amount > city.range_high_usd ? "above" : "within";
-          return (
-            <div key={city.id}>
-              <Link className="font-semibold underline" href={`/costs/${city.service_type}/${city.state_slug}/${city.city_slug}`}>
-                {serviceLabel(city.service_type)} example for {city.city_display}, {city.state_display}
-              </Link>
-              <p>Illustrative installed range of {usd.format(city.range_low_usd)}–{usd.format(city.range_high_usd)}. {hasQuote && `Your quote is ${comparison} this range.`}</p>
-            </div>
-          );
-        })}
-      </div>
-    </section>
+    </>
   );
 }

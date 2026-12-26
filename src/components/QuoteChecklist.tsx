@@ -37,36 +37,40 @@ export function QuoteChecklist() {
   const canPrint = checked.length > 0;
 
   return (
-    <section className="quote-checklist rounded-2xl border border-slate-200 bg-white p-6 shadow-sm print:hidden">
-      <fieldset>
-        <legend className="text-xl font-bold">What does your replacement quote include?</legend>
-        <p className="my-3 text-sm text-slate-600">Check each item you can find in writing. Your answers stay in this tab unless you print or save a copy.</p>
+    <section className="quote-checklist site-card print:hidden">
+      <fieldset className="min-w-0">
+        <legend className="text-xl font-bold leading-tight tracking-tight sm:text-2xl">What does your replacement quote include?</legend>
+        <p className="mb-5 mt-2 text-[#506573]">Check each item you can find in writing. Your answers stay in this tab unless you print or save a copy.</p>
         {fields.map(field => (
-          <label key={field} className="flex cursor-pointer items-center gap-3 border-t py-2 text-sm">
-            <input type="checkbox" className="h-5 w-5 shrink-0 accent-emerald-700" checked={flags[field]}
+          <label key={field} className="flex min-h-12 cursor-pointer items-center gap-3 border-t border-[#dce5e9] py-3 text-[15px] hover:bg-[#f4f8f9] focus-within:bg-[#f4f8f9]">
+            <input type="checkbox" className="h-5 w-5 shrink-0 cursor-pointer accent-[#17546b]" checked={flags[field]}
               onChange={e => setFlags({...flags, [field]: e.target.checked})} />
             {items[field]}
           </label>
         ))}
       </fieldset>
-      <div className="mt-3 rounded-xl bg-slate-900 p-4 text-white" aria-live="polite">
-        <p className="font-bold">Scope score {score}/100</p>
-        <progress aria-label="Scope score" className="w-full accent-emerald-400" value={score} max={100} />
-        <p className="mt-1 text-sm">{deductions.length ? 'Ask about the unchecked items before signing.' : 'All nine items marked.'} This weighted score measures written coverage only.</p>
+      <div className="mt-4 rounded-xl bg-[#102c3d] p-5 text-white" aria-live="polite">
+        <p className="flex items-baseline justify-between gap-3 font-semibold">
+          Scope score <span className="text-xl font-bold tabular-nums">{score}/100</span>
+        </p>
+        <progress aria-label="Scope score" className="my-3 block h-2 w-full overflow-hidden rounded-full accent-[#ffb331]" value={score} max={100} />
+        <p className="text-sm leading-relaxed text-[#d1e0e9]">
+          {deductions.length ? 'Ask about the unchecked items before signing.' : 'All nine items marked.'} This weighted score measures written coverage only.
+        </p>
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm font-semibold">
+      <div className="site-actions mt-5">
         <button
           type="button"
-          className="rounded-lg bg-emerald-800 px-4 py-3 text-white hover:bg-emerald-900 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-600"
+          className="site-button disabled:cursor-not-allowed disabled:opacity-60"
           disabled={!canPrint}
           aria-describedby={printHint}
           onClick={() => window.print()}
         >
           Print checklist
         </button>
-        <button type="button" className="py-3 underline underline-offset-4" onClick={() => setFlags(empty)}>Clear answers</button>
+        <button type="button" className="site-link px-2 py-3 text-sm" onClick={() => setFlags(empty)}>Clear answers</button>
       </div>
-      <p id={printHint} className="mt-2 text-sm text-slate-600">
+      <p id={printHint} className="mt-2 text-sm text-[#506573]">
         {canPrint ? "Clearing answers won’t erase printed or saved copies." : "Check at least one item to print."}
       </p>
 
