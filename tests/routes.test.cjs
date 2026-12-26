@@ -118,6 +118,10 @@ const codeSearch = once(() => load("components/CodeSearch.tsx", {
   "next/link": { __esModule: true, default: RouterLink },
   get "@/lib/format"() { return format(); },
 }).CodeSearch);
+const homeLookup = load("components/HomeLookup.tsx", componentImports);
+const siteHeader = pathname => load("components/SiteHeader.tsx", {
+  ...componentImports, "next/navigation": { usePathname: () => pathname },
+});
 const page = (file, catalog = seed) => load(file, {
   "react/jsx-runtime": require("react/jsx-runtime"),
   "next/link": { __esModule: true, default: RouterLink },
@@ -127,6 +131,9 @@ const page = (file, catalog = seed) => load(file, {
   "@/components/QuoteChecklist": { QuoteChecklist: () => null },
   "@/components/QuoteAuditForm": { QuoteAuditForm: () => createElement("form", { "data-typed-form": "" }) },
   "@/components/CodeSearch": { CodeSearch: (...args) => codeSearch()(...args) },
+  "@/components/HomeLookup": homeLookup,
+  "@/components/SiteHeader": siteHeader("/codes"),
+  "./home.css": {},
   "./globals.css": {},
   get "@/lib/format"() { return format(); },
 });
@@ -355,13 +362,55 @@ test("city page labels each ZIP prefix as a range and includes FAQPage JSON-LD a
   assert.ok(html.includes('href="/costs/ac-replacement/colorado/colorado-springs"'), "links to same-city AC benchmark");
 });
 
-test("homepage deduplicates city headings and showcases all six manufacturers in code search", async () => {
-  const html = renderToStaticMarkup(await page("app/page.tsx").default());
-  const h3s = [...html.matchAll(/<h3[^>]*>(.*?)<\/h3>/g)].map(m => m[1]);
-  assert.equal(new Set(h3s).size, h3s.length, "duplicate h3 headings on homepage: " + JSON.stringify(h3s));
-  assert.doesNotMatch(html, /type="checkbox"|type="file"/, "CodeSearch must add zero checkboxes or file inputs");
-  for (const brand of ["carrier", "trane", "goodman", "lennox", "rheem", "york", "mitsubishi", "daikin", "fujitsu", "bosch"]) {
-    assert.match(html, new RegExp(`href="/codes/${brand}/`), `missing featured code for ${brand}`);
+test("homepage leads with lookup and retains crawlable brand, guide and city links", async () => {
+  const html = await render("app/page.tsx");
+  assert.match(html, /role="search".*type="search".*Filter by brand.*Find code.*Check a replacement quote/s);
+  assert.doesNotMatch(html, /type="checkbox"|type="file"|href="\/quote-check\/audit"/);
+  assert.match(html, /href="\/costs"/);
+  for (const { slug } of format().BRAND_CATALOG) {
+    assert.ok(html.includes('<option value="' + slug + '"'));
+    assert.ok(html.includes('href="/codes/' + slug + '"'));
+    assert.ok(html.includes('href="/codes/' + slug + '/'));
+  }
+  const cities = [...html.matchAll(/href="\/costs\/[^/"]+\/([^/"]+\/[^/"]+)"/g)].map(m => m[1]);
+  assert.equal(cities.length, 24);
+  assert.equal(new Set(cities).size, cities.length);
+});
+
+test("homepage groups quote tools and respects the independent report and payment switches", async () => {
+  for (const enabled of [false, true]) {
+    for (const sales of [false, true]) {
+      env.ENABLE_TYPED_REPORTS = String(enabled);
+      env.ENABLE_STRIPE_PAYMENTS = String(sales);
+      const html = await render("app/page.tsx");
+      const quote = html.match(/<details id="quote"[^>]*>(.*?)<\/details>/s)?.[1] || "";
+      assert.match(quote, /href="\/quote-check"/);
+      assert.equal(quote.includes('href="/quote-check/audit"'), enabled);
+      assert.equal(html.includes("paid option"), enabled && sales);
+    }
+  }
+  const header = renderToStaticMarkup(createElement(siteHeader("/").SiteHeader, { typedReportsEnabled: true }));
+  for (const path of ["/codes", "#quote", "/costs"]) assert.ok(header.includes('href="' + path + '"'));
+});
+
+test("home search matches model-specific codes, blink synonyms and exact counts", () => {
+  const results = (q, brand = "") => homeLookup.findGuides(seed.fault_codes, q, brand)
+    .map(c => c.brand + "/" + c.code_slug).sort();
+  assert.deepEqual(results("33"), ["carrier/code-33", "rheem/code-33"]);
+  assert.deepEqual(results("Carrier 33"), ["carrier/code-33"]);
+  assert.deepEqual(results("code 33", "rheem"), ["rheem/code-33"]);
+  assert.deepEqual(results("e250"), ["lennox/e250"]);
+  assert.deepEqual(results("E1", "lennox"), []);
+  assert.deepEqual(results("E1", "carrier"), ["carrier/e1"]);
+  assert.deepEqual(results("Fujitsu 12"), ["fujitsu/code-12"]);
+  assert.deepEqual(results("Mitsubishi 12"), []);
+  assert.deepEqual(results("dF"), ["bosch/df", "rheem/df"]);
+  assert.deepEqual(results("5 blinks"), ["goodman/5-flashes", "mitsubishi/5-blinks", "trane/5-blinks", "york/5-red-flashes"]);
+  assert.deepEqual(results("5 flashes"), results("5 blinks"));
+  assert.deepEqual(results("5 flashes", "carrier"), []);
+  assert.deepEqual(results("NotARealCode"), []);
+  for (const c of seed.fault_codes) {
+    assert.ok(results(c.code_display, c.brand).includes(c.brand + "/" + c.code_slug), c.code_slug);
   }
 });
 

@@ -17,7 +17,7 @@ export default function PrivacyPage() {
       <section className="space-y-2 text-sm text-slate-700">
         <h2 className="text-base font-bold text-slate-900">1. Browser-Only Quote Checklist</h2>
         <p>
-          The nine-item HVAC replacement quote checklist on our homepage, regional cost pages, and <code>/quote-check</code> runs locally in your browser tab. Your checkbox selections are not transmitted to our servers, and refreshing or closing the tab clears your answers. When you print or save a checklist PDF through your browser, that copy stays on your device.
+          The nine-item HVAC replacement quote checklist on regional cost pages and <code>/quote-check</code> runs locally in your browser tab. Your checkbox selections are not transmitted to our servers, and refreshing or closing the tab clears your answers. When you print or save a checklist PDF through your browser, that copy stays on your device.
         </p>
       </section>
 

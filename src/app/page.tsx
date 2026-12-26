@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CodeSearch } from "@/components/CodeSearch";
-import { QuoteChecklist } from "@/components/QuoteChecklist";
-import { BRAND_CATALOG, serviceLabel, serviceShortLabel } from "@/lib/format";
+import { HomeLookup } from "@/components/HomeLookup";
+import "./home.css";
+import { BRAND_CATALOG, serviceShortLabel } from "@/lib/format";
 import { listAllCityBenchmarks, listAllFaultCodes } from "@/lib/supabase";
 import type { CityCostBenchmark } from "@/lib/types";
 
@@ -64,119 +64,90 @@ export default async function HomePage() {
   const [codes, cities] = await Promise.all([listAllFaultCodes(), listAllCityBenchmarks()]);
   const typedReportsEnabled = process.env.ENABLE_TYPED_REPORTS === "true";
   const featuredCities = selectFeaturedMetros(cities, 24);
-  const caCount = cities.filter((c) => c.state_slug === "california").length;
-  const flCount = cities.filter((c) => c.state_slug === "florida").length;
 
   return (
-    <div className="space-y-12">
-      <section className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
-        <div className="space-y-4 lg:col-span-6">
-          <span className="inline-block rounded-full bg-slate-200 px-3 py-1 text-xs font-bold uppercase tracking-wider text-slate-700">
-            {codes.length} code guides &bull; Deep California &amp; Florida + 50-state cost examples
-          </span>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
-            What does the code on your HVAC system mean?
-          </h1>
-          <p className="text-base text-slate-600">
-            Search {BRAND_CATALOG.length} HVAC brands by code or blink pattern. Match the result to your model, see what to tell a technician and check what a replacement quote includes.
-          </p>
-          <div className="flex flex-wrap gap-2 pt-2">
-            {BRAND_CATALOG.map((b) => (
-              <Link
-                key={b.slug}
-                href={`/codes/${b.slug}`}
-                className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 hover:border-slate-900"
-              >
-                {b.shortName} Codes &rarr;
-              </Link>
-            ))}
-          </div>
-          {typedReportsEnabled && (
-            <div className="pt-1">
-              <Link
-                href="/quote-check/audit"
-                className="inline-flex items-center rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-sm hover:bg-amber-400"
-              >
-                Build a private quote scope report &rarr;
-              </Link>
-            </div>
-          )}
-        </div>
-        <div className="lg:col-span-6">
-          <QuoteChecklist />
-          <p className="mt-3 text-center text-sm text-slate-700">
-            Comparing two estimates?{" "}
-            <Link href="/quote-check" className="font-semibold underline underline-offset-2">
-              Get the printable quote comparison worksheet
-            </Link>.
-          </p>
-        </div>
-      </section>
+    <div className="home">
+      <HomeLookup codes={codes.map(({ brand, code_slug, code_display, board_family, equipment_type, severity }) => ({
+        brand, code_slug, code_display, board_family, equipment_type, severity,
+      }))} />
 
-      <section id="brands" className="space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-2xl font-bold text-slate-900">Browse by HVAC Manufacturer</h2>
-          <Link href="/codes" className="text-sm font-semibold text-slate-700 underline underline-offset-2 hover:text-slate-950">
-            Open full {codes.length}-code directory &rarr;
-          </Link>
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {BRAND_CATALOG.map((b) => {
-            const count = codes.filter((c) => c.brand === b.slug).length;
-            return (
-              <Link
-                key={b.slug}
-                href={`/codes/${b.slug}`}
-                className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-slate-900"
-              >
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-bold text-slate-900">{b.name}</h3>
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
-                    {count} codes
-                  </span>
-                </div>
-                <p className="mt-1 text-sm text-slate-600">{b.note}</p>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
-
-      <section id="lookup" className="space-y-4">
-        <h2 className="text-2xl font-bold text-slate-900">Instant Fault Code &amp; Blink Lookup</h2>
-        <CodeSearch codes={codes} />
-      </section>
-
-      <section id="costs" className="space-y-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-2xl font-bold text-slate-900">California, Florida &amp; Nationwide Replacement Cost Examples</h2>
-          <Link href="/costs" className="text-sm font-semibold text-slate-700 underline underline-offset-2 hover:text-slate-950">
-            Browse all {cities.length} planning examples by ZIP &rarr;
-          </Link>
-        </div>
-        <p className="text-sm text-slate-600">
-          Includes expanded metro and county coverage across California ({caCount} examples) and Florida ({flCount} examples) alongside every US state and DC. These illustrative ranges help you plan a budget; ask local installers for current prices for your home.
-        </p>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {featuredCities.map((city) => (
-            <Link
-              key={city.id}
-              href={`/costs/${city.service_type}/${city.state_slug}/${city.city_slug}`}
-              className="rounded-lg border border-slate-200 bg-white p-4 transition hover:border-slate-800"
-            >
-              <p className="text-xs font-semibold uppercase text-amber-700">
-                {serviceLabel(city.service_type)}
-              </p>
-              <h3 className="mt-0.5 font-bold text-slate-900">
-                {city.city_display}, {city.state_display} &mdash; {serviceShortLabel(city.service_type)}
-              </h3>
-              <p className="mt-1 text-sm text-slate-600">
-                Example range of ${city.range_low_usd.toLocaleString()} &ndash; ${city.range_high_usd.toLocaleString()}
-              </p>
+      <section className="home-wrap replacement-tools" aria-label="Replacement tools">
+        <details id="quote" className="tool-card">
+          <summary>
+            <span className="tool-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="4" y="4" width="16" height="18" rx="2" />
+                <rect x="8" y="2" width="8" height="4" rx="1" fill="#e9f1f5" />
+                <path d="m8 14 3 3 5-6" />
+              </svg>
+            </span>
+            <span>
+              <strong>Check a replacement quote</strong>
+              <small>See what’s included or compare two estimates side by side.</small>
+            </span>
+            <svg className="tool-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7" /></svg>
+          </summary>
+          <div className="quote-links">
+            <Link href="/quote-check">
+              <span>
+                <strong>Free checklist and comparison sheet</strong>
+                <small>Check one quote or print a worksheet for two.</small>
+              </span>
+              <span aria-hidden="true">→</span>
             </Link>
-          ))}
-        </div>
+            {typedReportsEnabled && (
+              <Link href="/quote-check/audit" prefetch={false}>
+                <span>
+                  <strong>Get a private quote report</strong>
+                  <small>Enter details online.{process.env.ENABLE_STRIPE_PAYMENTS === "true" && " The full report is a paid option."}</small>
+                </span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            )}
+          </div>
+        </details>
+        <Link href="/costs" className="tool-card cost-link" id="costs">
+          <span className="tool-icon">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+              <circle cx="12" cy="10" r="2.8" />
+            </svg>
+          </span>
+          <span>
+            <strong>Explore replacement costs</strong>
+            <small>Find example prices by city and type of system.</small>
+          </span>
+          <span aria-hidden="true">→</span>
+        </Link>
       </section>
+
+      {/* Keep the existing crawlable brand, code and city links available without a wall of cards. */}
+      <details id="brands" className="home-wrap home-directory">
+        <summary>Browse by brand or city</summary>
+        <h2><Link href="/codes">All {codes.length} error code guides</Link></h2>
+        <ul>
+          {BRAND_CATALOG.map(b => (
+            <li key={b.slug}>
+              <Link href={`/codes/${b.slug}`}>{b.name}</Link>
+              {codes.filter(c => c.brand === b.slug).slice(0, 2).map(c => (
+                <Link key={c.code_slug} href={`/codes/${b.slug}/${c.code_slug}`} prefetch={false}>
+                  <span className="sr-only">{b.shortName} </span>{c.code_display}
+                </Link>
+              ))}
+            </li>
+          ))}
+        </ul>
+        <h2><Link href="/costs">All {cities.length} replacement cost examples</Link></h2>
+        <ul>
+          {featuredCities.map(city => (
+            <li key={city.id}>
+              <Link href={`/costs/${city.service_type}/${city.state_slug}/${city.city_slug}`} prefetch={false}>
+                {city.city_display}, {city.state_display} — {serviceShortLabel(city.service_type)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </details>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SiteHeader } from "@/components/SiteHeader";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -42,23 +43,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col">
-        <header className="border-b border-slate-200 bg-white">
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4">
-            <Link href="/" className="text-lg font-extrabold tracking-tight text-slate-900">
-              HVAC<span className="text-amber-600">CodeCheck</span>
-            </Link>
-            <nav className="flex flex-wrap items-center gap-4 text-sm font-medium text-slate-700 sm:gap-5">
-              <Link href="/codes" className="hover:text-slate-950">Error Codes</Link>
-              <Link href="/costs" className="hover:text-slate-950">Regional Costs</Link>
-              {typedReportsEnabled && (
-                <Link href="/quote-check/audit" className="hover:text-slate-950">Scope Report</Link>
-              )}
-              <Link href="/quote-check" className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-white hover:bg-slate-800">
-                Quote Checklist
-              </Link>
-            </nav>
-          </div>
-        </header>
+        <SiteHeader typedReportsEnabled={typedReportsEnabled} />
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8">{children}</main>
         <footer className="mt-16 border-t border-slate-200 bg-white py-8 text-xs text-slate-500">
           <div className="mx-auto max-w-5xl space-y-3 px-4">

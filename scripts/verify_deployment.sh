@@ -101,6 +101,17 @@ async function quoteContent(path) {
 }
 const checks = {
   async homepage() {
+    // A new Worker can briefly coexist with the previous homepage during rollout.
+    let main = await quoteContent('/')
+    for (let attempt = 0; !local && !main.includes('class="lookup-hero"') && attempt < 6; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 5000))
+      pages.delete('/')
+      main = await quoteContent('/')
+    }
+    assert.match(main, /<form\b[^>]*role="search".*type="search".*Filter by brand.*Find code/is, 'Missing homepage search')
+    assert.match(main, /<details\b[^>]*id="quote".*?href="\/quote-check".*?<\/details>/is, 'Missing grouped checklist')
+    assert.match(main, /href="\/costs"/, 'Missing replacement costs link')
+    assert.doesNotMatch(main, /type="checkbox"/, 'Checklist should open on the comparison page')
     const html = await get('/')
     assert.match(html, /HVACCodeCheck/)
     assert.match(html, /favicon\.ico/, '/ missing favicon.ico link')
@@ -197,7 +208,7 @@ const checks = {
     assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), '%PDF-', 'Worksheet is not a PDF')
     const cities = (await sitemapPaths()).filter(path => /^\/costs\/[^/]+\/[^/]+\/[^/]+$/.test(path))
     assert(cities.length >= 160, 'Expected at least 160 city cost pages, got ' + cities.length)
-    await mapLimit(['/', '/quote-check', ...cities], 8, async (path) => {
+    await mapLimit(['/quote-check', ...cities], 8, async (path) => {
       const main = await quoteContent(path)
       if (path !== '/quote-check') assert.match(main, /href="\/quote-check"/, path + ' missing comparison link')
       const boxes = main.match(/<input\b[^>]*\stype\s*=\s*["']?checkbox\b/gi) || []
@@ -230,8 +241,11 @@ if (expectTypedReports) {
     assert(auditHref && new URL(auditHref).href === canonical + '/quote-check/audit', '/quote-check/audit wrong canonical link')
     const checkHtml = await get('/quote-check')
     assert.match(checkHtml, /href="\/quote-check\/audit"/, '/quote-check missing typed report CTA')
-    const homeHeader = (await get('/')).match(/<header\b[^>]*>(.*?)<\/header>/is)?.[1] || ''
-    assert.match(homeHeader, /href="\/quote-check\/audit"/, 'Global header missing Scope Report link when ENABLE_TYPED_REPORTS=true')
+    const quote = (await quoteContent('/')).match(/<details\b[^>]*id="quote"[^>]*>(.*?)<\/details>/is)?.[1] || ''
+    assert.match(quote, /href="\/quote-check\/audit"/, 'Missing private report link in homepage quote tools')
+    if (expectStripeSales) assert.match(quote, /paid option/, 'Missing paid report notice')
+    const directoryHeader = (await get('/codes')).match(/<header\b[^>]*>(.*?)<\/header>/is)?.[1] || ''
+    assert.match(directoryHeader, /href="\/quote-check\/audit"/, 'Directory header missing Scope Report link')
   }
 }
 
