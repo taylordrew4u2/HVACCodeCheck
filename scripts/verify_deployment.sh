@@ -128,6 +128,7 @@ const checks = {
     checkCanonical(missHtml, '/codes/unlisted-oem-404-check', null)
     assert.match(missHtml, /Page or Fault Code Not Found/i, 'Custom 404 heading missing')
     assert.match(missHtml, /href="\/codes\/carrier"/, 'Custom 404 brand recovery links missing')
+    assert.doesNotMatch(missHtml, /rel="canonical"/i, '404 page must not emit a canonical tag')
   },
   async directories() {
     const codesMain = await quoteContent('/codes')
@@ -217,6 +218,8 @@ if (expectTypedReports) {
     checkCanonical(await get(path), path, canonical + path)
     assert.match(auditMain, /HVAC Quote Scope Report/i, '/quote-check/audit missing heading')
     assert.match(auditMain, /<form\b/i, '/quote-check/audit missing form')
+    const auditHref = (await get('/quote-check/audit')).match(/<link\b[^>]*\brel="canonical"[^>]*>/i)?.[0]?.match(/\bhref="([^"]+)"/i)?.[1]
+    assert(auditHref && new URL(auditHref).href === canonical + '/quote-check/audit', '/quote-check/audit wrong canonical link')
     const checkHtml = await get('/quote-check')
     assert.match(checkHtml, /href="\/quote-check\/audit"/, '/quote-check missing typed report CTA')
     const homeHeader = (await get('/')).match(/<header\b[^>]*>(.*?)<\/header>/is)?.[1] || ''

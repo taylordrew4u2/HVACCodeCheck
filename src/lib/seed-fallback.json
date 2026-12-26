@@ -5533,10 +5533,7 @@
       "zip_prefixes": [
         "330",
         "331",
-        "332",
-        "333",
-        "334",
-        "349"
+        "332"
       ],
       "service_type": "ac-replacement",
       "range_low_usd": 7400,
@@ -5555,8 +5552,6 @@
       "zip_prefixes": [
         "327",
         "328",
-        "329",
-        "338",
         "347"
       ],
       "service_type": "heat-pump-install",
@@ -5575,19 +5570,7 @@
       "state_display": "FL",
       "zip_prefixes": [
         "320",
-        "321",
-        "322",
-        "323",
-        "324",
-        "325",
-        "326",
-        "337",
-        "338",
-        "339",
-        "341",
-        "342",
-        "344",
-        "346"
+        "322"
       ],
       "service_type": "heat-pump-install",
       "range_low_usd": 6800,
@@ -6797,23 +6780,7 @@
         "904",
         "905",
         "906",
-        "907",
-        "908",
-        "910",
-        "911",
-        "912",
-        "913",
-        "914",
-        "915",
-        "916",
-        "917",
-        "918",
-        "930",
-        "931",
-        "932",
-        "933",
-        "934",
-        "935"
+        "907"
       ],
       "service_type": "heat-pump-install",
       "range_low_usd": 9800,
@@ -6837,23 +6804,7 @@
         "904",
         "905",
         "906",
-        "907",
-        "908",
-        "910",
-        "911",
-        "912",
-        "913",
-        "914",
-        "915",
-        "916",
-        "917",
-        "918",
-        "930",
-        "931",
-        "932",
-        "933",
-        "934",
-        "935"
+        "907"
       ],
       "service_type": "ac-replacement",
       "range_low_usd": 8400,
@@ -6872,14 +6823,7 @@
       "zip_prefixes": [
         "919",
         "920",
-        "921",
-        "922",
-        "923",
-        "924",
-        "925",
-        "926",
-        "927",
-        "928"
+        "921"
       ],
       "service_type": "heat-pump-install",
       "range_low_usd": 9400,
@@ -6898,16 +6842,8 @@
       "zip_prefixes": [
         "940",
         "941",
-        "942",
         "943",
-        "944",
-        "945",
-        "946",
-        "947",
-        "948",
-        "949",
-        "950",
-        "951"
+        "944"
       ],
       "service_type": "heat-pump-install",
       "range_low_usd": 11200,
@@ -6924,9 +6860,7 @@
       "city_display": "Sacramento",
       "state_display": "CA",
       "zip_prefixes": [
-        "952",
-        "953",
-        "954",
+        "942",
         "955",
         "956",
         "957",
@@ -6950,9 +6884,7 @@
       "city_display": "Sacramento",
       "state_display": "CA",
       "zip_prefixes": [
-        "952",
-        "953",
-        "954",
+        "942",
         "955",
         "956",
         "957",
@@ -7577,9 +7509,6 @@
       "city_display": "Riverside",
       "state_display": "CA",
       "zip_prefixes": [
-        "922",
-        "923",
-        "924",
         "925"
       ],
       "service_type": "ac-replacement",
@@ -8061,6 +7990,1270 @@
         "How will you check airflow in the attic and basement duct runs?"
       ],
       "id": 160
+    },
+    {
+      "id": 161,
+      "state_slug": "florida",
+      "city_slug": "jacksonville",
+      "city_display": "Jacksonville",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "320",
+        "322"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 6500,
+      "range_high_usd": 12800,
+      "key_price_drivers": [
+        "How will your crew confirm the outdoor anchoring meets wind requirements at my Duval or St. Johns address?",
+        "Does the quote include condensate overflow shutoff switches for a garage or attic air handler?"
+      ]
+    },
+    {
+      "id": 162,
+      "state_slug": "florida",
+      "city_slug": "fort-lauderdale",
+      "city_display": "Fort Lauderdale",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "333"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 7500,
+      "range_high_usd": 14600,
+      "key_price_drivers": [
+        "Which Broward County wind-load tie-down approvals apply to this outdoor condenser pad or roof stand?",
+        "What coil coatings or warranty terms apply if my home is exposed to coastal salt air?"
+      ]
+    },
+    {
+      "id": 163,
+      "state_slug": "florida",
+      "city_slug": "fort-lauderdale",
+      "city_display": "Fort Lauderdale",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "333"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 7800,
+      "range_high_usd": 15100,
+      "key_price_drivers": [
+        "If the condenser sits on a multifamily roof or elevated stand, are crane or rigging costs included?",
+        "How will the proposed variable- or two-stage controls manage indoor humidity during mild winter weeks?"
+      ]
+    },
+    {
+      "id": 164,
+      "state_slug": "florida",
+      "city_slug": "west-palm-beach",
+      "city_display": "West Palm Beach",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "334"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 7500,
+      "range_high_usd": 14700,
+      "key_price_drivers": [
+        "What Palm Beach County mechanical permit and hurricane tie-down hardware are included in this bid?",
+        "Does the scope cover primary and secondary drain protection above finished ceilings?"
+      ]
+    },
+    {
+      "id": 165,
+      "state_slug": "florida",
+      "city_slug": "west-palm-beach",
+      "city_display": "West Palm Beach",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "334"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 7800,
+      "range_high_usd": 15200,
+      "key_price_drivers": [
+        "How does the manufacturer warranty treat salt-air corrosion near the Intracoastal or barrier islands?",
+        "Are surge protection and new disconnect wiring included at the outdoor unit?"
+      ]
+    },
+    {
+      "id": 166,
+      "state_slug": "florida",
+      "city_slug": "port-st-lucie",
+      "city_display": "Port St. Lucie",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "349"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 6800,
+      "range_high_usd": 13300,
+      "key_price_drivers": [
+        "Which wind-anchoring details apply to my Treasure Coast property?",
+        "How will the crew seal the garage air-handler platform and return plenum against unconditioned air?"
+      ]
+    },
+    {
+      "id": 167,
+      "state_slug": "florida",
+      "city_slug": "port-st-lucie",
+      "city_display": "Port St. Lucie",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "349"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 7100,
+      "range_high_usd": 13700,
+      "key_price_drivers": [
+        "What electric auxiliary heat strip size is included, and does my existing breaker match it?",
+        "How will you test condensate drainage and humidity removal at startup?"
+      ]
+    },
+    {
+      "id": 168,
+      "state_slug": "florida",
+      "city_slug": "naples",
+      "city_display": "Naples",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "341"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 7600,
+      "range_high_usd": 15200,
+      "key_price_drivers": [
+        "Does my Collier County flood zone require an elevated aluminum condenser stand, and is it in the price?",
+        "Which thermostat and blower settings will keep indoor humidity in check while the home is unoccupied?"
+      ]
+    },
+    {
+      "id": 169,
+      "state_slug": "florida",
+      "city_slug": "naples",
+      "city_display": "Naples",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "341"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 7900,
+      "range_high_usd": 15600,
+      "key_price_drivers": [
+        "What coastal corrosion options are available for Gulf-proximate condensers, and how do they affect warranty terms?",
+        "Are hurricane tie-down brackets and permit inspections itemized in the written bid?"
+      ]
+    },
+    {
+      "id": 170,
+      "state_slug": "florida",
+      "city_slug": "fort-myers",
+      "city_display": "Fort Myers",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "339"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 6900,
+      "range_high_usd": 13600,
+      "key_price_drivers": [
+        "What stand elevation and hurricane strapping does Lee County or Cape Coral require at my address?",
+        "Will you flush or replace the refrigerant line set running through the attic?"
+      ]
+    },
+    {
+      "id": 171,
+      "state_slug": "florida",
+      "city_slug": "fort-myers",
+      "city_display": "Fort Myers",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "339"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 7200,
+      "range_high_usd": 14100,
+      "key_price_drivers": [
+        "Does the quote include an aluminum stand and corrosion-resistant fasteners for coastal exposure?",
+        "What overflow switches protect the ceiling if the primary condensate line clogs in peak summer?"
+      ]
+    },
+    {
+      "id": 172,
+      "state_slug": "florida",
+      "city_slug": "sarasota",
+      "city_display": "Sarasota",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "342"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 7000,
+      "range_high_usd": 13800,
+      "key_price_drivers": [
+        "How does distance from Sarasota Bay or the Gulf affect condenser coil selection and warranty rules?",
+        "Will the proposed air handler fit the existing closet or garage platform without framing changes?"
+      ]
+    },
+    {
+      "id": 173,
+      "state_slug": "florida",
+      "city_slug": "sarasota",
+      "city_display": "Sarasota",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "342"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 7300,
+      "range_high_usd": 14300,
+      "key_price_drivers": [
+        "How does a two-stage or variable-speed heat pump compare on summer dehumidification in Sarasota and Bradenton?",
+        "Are wind-rated tie-downs, disconnect box replacement and permit fees included?"
+      ]
+    },
+    {
+      "id": 174,
+      "state_slug": "florida",
+      "city_slug": "st-petersburg",
+      "city_display": "St. Petersburg",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "337"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 6800,
+      "range_high_usd": 13300,
+      "key_price_drivers": [
+        "Does my Pinellas County lot require an elevated stand or narrow side-yard unit for clearance?",
+        "What corrosion protection and condensate safety switches are included in this quote?"
+      ]
+    },
+    {
+      "id": 175,
+      "state_slug": "florida",
+      "city_slug": "st-petersburg",
+      "city_display": "St. Petersburg",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "337"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 7100,
+      "range_high_usd": 13800,
+      "key_price_drivers": [
+        "Can the existing electrical circuit handle the new air handler and backup heat strip?",
+        "Which coastal mounting and wind-anchoring documents will be submitted with the permit?"
+      ]
+    },
+    {
+      "id": 176,
+      "state_slug": "florida",
+      "city_slug": "new-port-richey",
+      "city_display": "New Port Richey",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "346"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 6500,
+      "range_high_usd": 12700,
+      "key_price_drivers": [
+        "Is sealing the garage air-handler support box and return transition included in the installation?",
+        "Which pad and tie-down hardware are specified for Pasco or Hernando County inspections?"
+      ]
+    },
+    {
+      "id": 177,
+      "state_slug": "florida",
+      "city_slug": "new-port-richey",
+      "city_display": "New Port Richey",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "346"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 6800,
+      "range_high_usd": 13100,
+      "key_price_drivers": [
+        "What auxiliary heat strip wattage is quoted for winter cold snaps, and does the existing breaker fit?",
+        "How will your crew verify static pressure and refrigerant charge before sign-off?"
+      ]
+    },
+    {
+      "id": 178,
+      "state_slug": "florida",
+      "city_slug": "lakeland",
+      "city_display": "Lakeland",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "338"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 6500,
+      "range_high_usd": 12600,
+      "key_price_drivers": [
+        "How will you inspect and seal accessible attic duct connections in my Polk County home?",
+        "Are float switches and insulated drain lines included to prevent summer ceiling leaks?"
+      ]
+    },
+    {
+      "id": 179,
+      "state_slug": "florida",
+      "city_slug": "lakeland",
+      "city_display": "Lakeland",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "338"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 6800,
+      "range_high_usd": 13100,
+      "key_price_drivers": [
+        "How does the proposed heat pump manage indoor moisture during muggy shoulder-season days?",
+        "Are the municipal permit, final inspection and startup measurements included in the total?"
+      ]
+    },
+    {
+      "id": 180,
+      "state_slug": "florida",
+      "city_slug": "melbourne",
+      "city_display": "Melbourne",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "329"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 6700,
+      "range_high_usd": 13200,
+      "key_price_drivers": [
+        "What wind-anchoring and coastal coil options make sense for my Space Coast address?",
+        "Does the bid include replacing an aging outdoor disconnect and whip?"
+      ]
+    },
+    {
+      "id": 181,
+      "state_slug": "florida",
+      "city_slug": "melbourne",
+      "city_display": "Melbourne",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "329"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 7000,
+      "range_high_usd": 13700,
+      "key_price_drivers": [
+        "If my home is near the barrier islands or Indian River Lagoon, how does salt exposure affect the warranty?",
+        "What dehumidification controls and drain overflow protections are part of the scope?"
+      ]
+    },
+    {
+      "id": 182,
+      "state_slug": "florida",
+      "city_slug": "ocala",
+      "city_display": "Ocala",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "344"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 6400,
+      "range_high_usd": 12500,
+      "key_price_drivers": [
+        "Does the attic or garage air-handler swap include a new drain pan and float switch?",
+        "How did you size the cooling load for my single-story Marion or Sumter County floor plan?"
+      ]
+    },
+    {
+      "id": 183,
+      "state_slug": "florida",
+      "city_slug": "ocala",
+      "city_display": "Ocala",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "344"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 6700,
+      "range_high_usd": 13000,
+      "key_price_drivers": [
+        "What backup electric heat capacity is included for freezing North Central Florida mornings?",
+        "Who registers the manufacturer parts warranty after final inspection, and within how many days?"
+      ]
+    },
+    {
+      "id": 184,
+      "state_slug": "florida",
+      "city_slug": "daytona-beach",
+      "city_display": "Daytona Beach",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "321"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 6600,
+      "range_high_usd": 12900,
+      "key_price_drivers": [
+        "Which coastal coil and cabinet fastener options suit Volusia and Flagler County salt exposure?",
+        "Are hurricane tie-down clips and permit inspection fees itemized on the estimate?"
+      ]
+    },
+    {
+      "id": 185,
+      "state_slug": "florida",
+      "city_slug": "daytona-beach",
+      "city_display": "Daytona Beach",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "321"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 6900,
+      "range_high_usd": 13400,
+      "key_price_drivers": [
+        "How will the heat pump and auxiliary strip heat be staged during chilly coastal nights?",
+        "Does the price cover flushing or replacing the existing copper refrigerant lines?"
+      ]
+    },
+    {
+      "id": 186,
+      "state_slug": "florida",
+      "city_slug": "gainesville",
+      "city_display": "Gainesville",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "326"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 6400,
+      "range_high_usd": 12500,
+      "key_price_drivers": [
+        "How does the load calculation account for heavy tree shade and high summer humidity in Alachua County?",
+        "What crawlspace or attic duct sealing is included in the written price?"
+      ]
+    },
+    {
+      "id": 187,
+      "state_slug": "florida",
+      "city_slug": "gainesville",
+      "city_display": "Gainesville",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "326"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 6700,
+      "range_high_usd": 13000,
+      "key_price_drivers": [
+        "What auxiliary heating capacity is included for winter freezes in North Central Florida?",
+        "Will the existing thermostat wiring support heat-pump staging without pulling a new cable?"
+      ]
+    },
+    {
+      "id": 188,
+      "state_slug": "florida",
+      "city_slug": "tallahassee",
+      "city_display": "Tallahassee",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "323"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 6400,
+      "range_high_usd": 12500,
+      "key_price_drivers": [
+        "How will your crew check crawlspace or attic ductwork for air leaks and sweating?",
+        "Does the quote include matching the new indoor coil to my existing heating setup?"
+      ]
+    },
+    {
+      "id": 189,
+      "state_slug": "florida",
+      "city_slug": "tallahassee",
+      "city_display": "Tallahassee",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "323"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 6700,
+      "range_high_usd": 13100,
+      "key_price_drivers": [
+        "How much heating output does this model deliver on freezing Big Bend mornings before backup heat engages?",
+        "Are permit fees, pad leveling and condensate safety switches included in the total?"
+      ]
+    },
+    {
+      "id": 190,
+      "state_slug": "florida",
+      "city_slug": "pensacola",
+      "city_display": "Pensacola",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "324",
+        "325"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 6500,
+      "range_high_usd": 12800,
+      "key_price_drivers": [
+        "Which Gulf Coast wind-anchoring and elevated stand rules apply to my Emerald Coast property?",
+        "What coastal corrosion coverage applies to the outdoor coil under the manufacturer warranty?"
+      ]
+    },
+    {
+      "id": 191,
+      "state_slug": "florida",
+      "city_slug": "pensacola",
+      "city_display": "Pensacola",
+      "state_display": "FL",
+      "zip_prefixes": [
+        "324",
+        "325"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 6800,
+      "range_high_usd": 13300,
+      "key_price_drivers": [
+        "What auxiliary heat strip or dual-fuel setup is included for Panhandle winter cold snaps?",
+        "Does the bid cover permit filing, outdoor disconnect replacement and drain overflow protection?"
+      ]
+    },
+    {
+      "id": 192,
+      "state_slug": "california",
+      "city_slug": "los-angeles",
+      "city_display": "Los Angeles",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "900",
+        "901",
+        "902",
+        "903",
+        "904",
+        "905",
+        "906",
+        "907"
+      ],
+      "service_type": "furnace-replacement",
+      "range_low_usd": 5800,
+      "range_high_usd": 11200,
+      "key_price_drivers": [
+        "Which South Coast emissions rules apply to a replacement gas furnace at my Los Angeles address?",
+        "Does your quote include third-party duct leakage testing and any sealing needed to pass final inspection?"
+      ]
+    },
+    {
+      "id": 193,
+      "state_slug": "california",
+      "city_slug": "long-beach",
+      "city_display": "Long Beach",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "908"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 8300,
+      "range_high_usd": 16100,
+      "key_price_drivers": [
+        "Do side-yard setback and noise rules at my Long Beach lot require a slim-profile outdoor condenser?",
+        "Are California energy verification tests and city permit fees included in the total?"
+      ]
+    },
+    {
+      "id": 194,
+      "state_slug": "california",
+      "city_slug": "long-beach",
+      "city_display": "Long Beach",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "908"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 9600,
+      "range_high_usd": 18900,
+      "key_price_drivers": [
+        "How does marine-layer salt exposure near the harbor affect outdoor coil selection and warranty terms?",
+        "What electrical circuit work is included when converting from a wall or central gas furnace?"
+      ]
+    },
+    {
+      "id": 195,
+      "state_slug": "california",
+      "city_slug": "pasadena",
+      "city_display": "Pasadena",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "910",
+        "911",
+        "912",
+        "917",
+        "918"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 8500,
+      "range_high_usd": 16600,
+      "key_price_drivers": [
+        "How did you size cooling capacity for foothill and San Gabriel Valley summer heat?",
+        "What attic access, platform or duct-sealing work is included for an older home?"
+      ]
+    },
+    {
+      "id": 196,
+      "state_slug": "california",
+      "city_slug": "pasadena",
+      "city_display": "Pasadena",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "910",
+        "911",
+        "912",
+        "917",
+        "918"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 9900,
+      "range_high_usd": 19500,
+      "key_price_drivers": [
+        "Does my existing main electrical panel have space for a heat-pump air handler and condenser without a service upgrade?",
+        "Are municipal permits and required California duct and airflow verification tests included?"
+      ]
+    },
+    {
+      "id": 197,
+      "state_slug": "california",
+      "city_slug": "pasadena",
+      "city_display": "Pasadena",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "910",
+        "911",
+        "912",
+        "917",
+        "918"
+      ],
+      "service_type": "furnace-replacement",
+      "range_low_usd": 5800,
+      "range_high_usd": 11300,
+      "key_price_drivers": [
+        "Does this bid specify a compliant low-emissions furnace model approved for the South Coast air basin?",
+        "What flue venting or condensate routing changes are required in my attic or hall closet?"
+      ]
+    },
+    {
+      "id": 198,
+      "state_slug": "california",
+      "city_slug": "santa-clarita",
+      "city_display": "Santa Clarita",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "913",
+        "914",
+        "915",
+        "916"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 8500,
+      "range_high_usd": 16500,
+      "key_price_drivers": [
+        "What outdoor design temperature did you use for San Fernando or Santa Clarita Valley triple-digit afternoons?",
+        "Does the price cover third-party airflow and refrigerant charge verification?"
+      ]
+    },
+    {
+      "id": 199,
+      "state_slug": "california",
+      "city_slug": "santa-clarita",
+      "city_display": "Santa Clarita",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "913",
+        "914",
+        "915",
+        "916"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 9800,
+      "range_high_usd": 19300,
+      "key_price_drivers": [
+        "How much cooling and winter morning heating capacity does this heat pump deliver at valley temperatures?",
+        "Are gas-line capping, electrical circuit runs and required California energy tests included?"
+      ]
+    },
+    {
+      "id": 200,
+      "state_slug": "california",
+      "city_slug": "irvine",
+      "city_display": "Irvine",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "926",
+        "927"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 8800,
+      "range_high_usd": 17200,
+      "key_price_drivers": [
+        "Does the proposed outdoor condenser meet HOA sound-rating and zero-lot-line clearance limits in Orange County?",
+        "Are city permits and California third-party duct and refrigerant verification fees included?"
+      ]
+    },
+    {
+      "id": 201,
+      "state_slug": "california",
+      "city_slug": "irvine",
+      "city_display": "Irvine",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "926",
+        "927"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 10200,
+      "range_high_usd": 20200,
+      "key_price_drivers": [
+        "What electrical work is included to convert an attic or garage gas furnace to an all-electric heat pump?",
+        "Can you itemize the gross installed price separately from any utility or state heat-pump incentives?"
+      ]
+    },
+    {
+      "id": 202,
+      "state_slug": "california",
+      "city_slug": "irvine",
+      "city_display": "Irvine",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "926",
+        "927"
+      ],
+      "service_type": "furnace-replacement",
+      "range_low_usd": 5900,
+      "range_high_usd": 11500,
+      "key_price_drivers": [
+        "Which compliant ultra-low-emissions furnace models fit my existing Orange County attic or closet cutout?",
+        "Does the written scope include third-party duct leakage testing and permit sign-off?"
+      ]
+    },
+    {
+      "id": 203,
+      "state_slug": "california",
+      "city_slug": "anaheim",
+      "city_display": "Anaheim",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "928"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 8400,
+      "range_high_usd": 16400,
+      "key_price_drivers": [
+        "What cooling capacity does the proposed condenser deliver during peak North Orange County heat spells?",
+        "Does the estimate cover attic horizontal coil rigging, secondary drain pan and float switch protection?"
+      ]
+    },
+    {
+      "id": 204,
+      "state_slug": "california",
+      "city_slug": "anaheim",
+      "city_display": "Anaheim",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "928"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 9700,
+      "range_high_usd": 19200,
+      "key_price_drivers": [
+        "Will my current 100-amp or 200-amp panel support this heat pump without a main panel upgrade?",
+        "Are permit filing, gas shutoff capping and California energy verification tests included?"
+      ]
+    },
+    {
+      "id": 205,
+      "state_slug": "california",
+      "city_slug": "san-diego",
+      "city_display": "San Diego",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "919",
+        "920",
+        "921"
+      ],
+      "service_type": "furnace-replacement",
+      "range_low_usd": 5600,
+      "range_high_usd": 10900,
+      "key_price_drivers": [
+        "What venting and combustion-air checks apply to my San Diego closet or attic furnace location?",
+        "Does the bid include California duct leakage testing and permit inspection fees?"
+      ]
+    },
+    {
+      "id": 206,
+      "state_slug": "california",
+      "city_slug": "palm-springs",
+      "city_display": "Palm Springs",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "922"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 8700,
+      "range_high_usd": 17100,
+      "key_price_drivers": [
+        "What actual sensible cooling capacity does this model deliver at 115°F Coachella Valley outdoor temperatures?",
+        "If my unit sits on the roof, are crane fees, new roof-curb sealing and disconnect wiring included?"
+      ]
+    },
+    {
+      "id": 207,
+      "state_slug": "california",
+      "city_slug": "palm-springs",
+      "city_display": "Palm Springs",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "922"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 9900,
+      "range_high_usd": 19600,
+      "key_price_drivers": [
+        "Is this heat pump rated for continuous high-ambient desert cooling without nuisance high-pressure trips?",
+        "Are California refrigerant charge verification, duct testing and local permits included in the total?"
+      ]
+    },
+    {
+      "id": 208,
+      "state_slug": "california",
+      "city_slug": "riverside",
+      "city_display": "Riverside",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "925"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 9500,
+      "range_high_usd": 18700,
+      "key_price_drivers": [
+        "How does the proposed heat pump perform during sustained 105°F Riverside and Temecula summer afternoons?",
+        "Are electrical circuit additions, gas capping and California third-party energy tests included?"
+      ]
+    },
+    {
+      "id": 209,
+      "state_slug": "california",
+      "city_slug": "riverside",
+      "city_display": "Riverside",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "925"
+      ],
+      "service_type": "furnace-replacement",
+      "range_low_usd": 5600,
+      "range_high_usd": 10900,
+      "key_price_drivers": [
+        "Does this quote specify an ultra-low-emissions furnace model compliant with South Coast air district rules?",
+        "How much attic duct sealing is included if the existing ducts exceed the leakage allowance?"
+      ]
+    },
+    {
+      "id": 210,
+      "state_slug": "california",
+      "city_slug": "san-bernardino",
+      "city_display": "San Bernardino",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "923",
+        "924"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 8100,
+      "range_high_usd": 15800,
+      "key_price_drivers": [
+        "Which outdoor design temperature and elevation did you use for my Inland Empire or High Desert address?",
+        "Does the price cover attic plenum transitions, drain safety switches and California verification tests?"
+      ]
+    },
+    {
+      "id": 211,
+      "state_slug": "california",
+      "city_slug": "san-bernardino",
+      "city_display": "San Bernardino",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "923",
+        "924"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 9400,
+      "range_high_usd": 18500,
+      "key_price_drivers": [
+        "If my home is in a cooler foothill or High Desert ZIP, what low-temperature heating output does this unit maintain?",
+        "Are permit fees, electrical circuit wiring and third-party airflow checks included?"
+      ]
+    },
+    {
+      "id": 212,
+      "state_slug": "california",
+      "city_slug": "ventura",
+      "city_display": "Ventura",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "930"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 8400,
+      "range_high_usd": 16300,
+      "key_price_drivers": [
+        "Did you size the cooling load for coastal Oxnard/Ventura marine air or warmer inland Conejo Valley heat?",
+        "Are California duct testing, permit inspections and outdoor pad anchoring included?"
+      ]
+    },
+    {
+      "id": 213,
+      "state_slug": "california",
+      "city_slug": "ventura",
+      "city_display": "Ventura",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "930"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 9700,
+      "range_high_usd": 19100,
+      "key_price_drivers": [
+        "How does coastal air exposure affect condenser coil options and manufacturer warranty rules?",
+        "What electrical work and gas-furnace decommissioning steps are included in the written scope?"
+      ]
+    },
+    {
+      "id": 214,
+      "state_slug": "california",
+      "city_slug": "santa-barbara",
+      "city_display": "Santa Barbara",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "931",
+        "934",
+        "939"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 8800,
+      "range_high_usd": 17300,
+      "key_price_drivers": [
+        "If adding central cooling to a coastal home that only had heat, are return-air and supply duct upgrades included?",
+        "What local sound, setback and California energy verification requirements apply?"
+      ]
+    },
+    {
+      "id": 215,
+      "state_slug": "california",
+      "city_slug": "santa-barbara",
+      "city_display": "Santa Barbara",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "931",
+        "934",
+        "939"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 10200,
+      "range_high_usd": 20300,
+      "key_price_drivers": [
+        "Does my existing electrical panel support converting Central Coast gas heating to a heat pump?",
+        "Which coil coatings or cabinet options protect against Pacific coastal fog and salt air?"
+      ]
+    },
+    {
+      "id": 216,
+      "state_slug": "california",
+      "city_slug": "bakersfield",
+      "city_display": "Bakersfield",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "932",
+        "933",
+        "935"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 8000,
+      "range_high_usd": 15600,
+      "key_price_drivers": [
+        "What cooling capacity does this unit maintain during 105°F+ Kern County or Antelope Valley heat waves?",
+        "If replacing a rooftop packaged unit, are crane rigging, curb adapters and roof sealing included?"
+      ]
+    },
+    {
+      "id": 217,
+      "state_slug": "california",
+      "city_slug": "bakersfield",
+      "city_display": "Bakersfield",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "932",
+        "933",
+        "935"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 9300,
+      "range_high_usd": 18200,
+      "key_price_drivers": [
+        "How does high-ambient summer performance compare between the quoted heat pump and a dedicated AC condenser?",
+        "Are third-party duct leakage tests, permit fees and electrical circuit changes included?"
+      ]
+    },
+    {
+      "id": 218,
+      "state_slug": "california",
+      "city_slug": "fresno",
+      "city_display": "Fresno",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "936",
+        "937",
+        "938"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 9300,
+      "range_high_usd": 18300,
+      "key_price_drivers": [
+        "How did you verify peak San Joaquin Valley cooling output as well as winter fog-season defrost behavior?",
+        "Does the price include crane service for a rooftop unit or attic duct repairs needed for verification?"
+      ]
+    },
+    {
+      "id": 219,
+      "state_slug": "california",
+      "city_slug": "fresno",
+      "city_display": "Fresno",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "936",
+        "937",
+        "938"
+      ],
+      "service_type": "furnace-replacement",
+      "range_low_usd": 5500,
+      "range_high_usd": 10700,
+      "key_price_drivers": [
+        "Which San Joaquin Valley air-district emissions rules apply to a replacement gas furnace at my address?",
+        "Are permit inspections and required California third-party duct checks included in the total?"
+      ]
+    },
+    {
+      "id": 220,
+      "state_slug": "california",
+      "city_slug": "san-jose",
+      "city_display": "San Jose",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "950",
+        "951"
+      ],
+      "service_type": "furnace-replacement",
+      "range_low_usd": 6300,
+      "range_high_usd": 12300,
+      "key_price_drivers": [
+        "How do upcoming Bay Area air-district appliance rules affect choosing between a gas furnace now and a heat pump?",
+        "Does the bid include crawlspace or attic venting updates, city permits and third-party duct testing?"
+      ]
+    },
+    {
+      "id": 221,
+      "state_slug": "california",
+      "city_slug": "san-francisco",
+      "city_display": "San Francisco",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "940",
+        "941",
+        "943",
+        "944"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 9400,
+      "range_high_usd": 18400,
+      "key_price_drivers": [
+        "Where can the outdoor condenser sit within San Francisco or Peninsula lot-line and acoustic rules?",
+        "Are crawlspace or tight-closet duct modifications and city permit inspections included?"
+      ]
+    },
+    {
+      "id": 222,
+      "state_slug": "california",
+      "city_slug": "san-francisco",
+      "city_display": "San Francisco",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "940",
+        "941",
+        "943",
+        "944"
+      ],
+      "service_type": "furnace-replacement",
+      "range_low_usd": 6500,
+      "range_high_usd": 12800,
+      "key_price_drivers": [
+        "What flue routing and access work does a basement, garage or lightwell furnace replacement require?",
+        "How does the full installed price compare with switching to a heat pump before future Bay Area rule deadlines?"
+      ]
+    },
+    {
+      "id": 223,
+      "state_slug": "california",
+      "city_slug": "oakland",
+      "city_display": "Oakland",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "945",
+        "946",
+        "947",
+        "948"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 8800,
+      "range_high_usd": 17100,
+      "key_price_drivers": [
+        "Did you calculate cooling loads for cooler Bayside Oakland/Berkeley air or hot inland Walnut Creek/Tri-Valley summers?",
+        "Are crawlspace or attic duct repairs and California verification tests included?"
+      ]
+    },
+    {
+      "id": 224,
+      "state_slug": "california",
+      "city_slug": "oakland",
+      "city_display": "Oakland",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "945",
+        "946",
+        "947",
+        "948"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 10400,
+      "range_high_usd": 20800,
+      "key_price_drivers": [
+        "What electrical circuit or subpanel work is included when retiring an East Bay gas furnace?",
+        "Can you break out the gross contract price separately from any East Bay community-choice or state rebates?"
+      ]
+    },
+    {
+      "id": 225,
+      "state_slug": "california",
+      "city_slug": "oakland",
+      "city_display": "Oakland",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "945",
+        "946",
+        "947",
+        "948"
+      ],
+      "service_type": "furnace-replacement",
+      "range_low_usd": 6200,
+      "range_high_usd": 12100,
+      "key_price_drivers": [
+        "How do Bay Area air-district emissions rules and timelines affect replacing a gas furnace in my East Bay home?",
+        "Are seismic strapping, flue vent updates, permits and duct leakage testing included?"
+      ]
+    },
+    {
+      "id": 226,
+      "state_slug": "california",
+      "city_slug": "santa-rosa",
+      "city_display": "Santa Rosa",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "949",
+        "954"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 8700,
+      "range_high_usd": 16900,
+      "key_price_drivers": [
+        "Can the blower and return filter cabinet handle high-MERV filtration during North Bay wildfire-smoke days without choking airflow?",
+        "Are Sonoma or Marin County permit fees and California duct verification checks included?"
+      ]
+    },
+    {
+      "id": 227,
+      "state_slug": "california",
+      "city_slug": "santa-rosa",
+      "city_display": "Santa Rosa",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "949",
+        "954"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 10200,
+      "range_high_usd": 20100,
+      "key_price_drivers": [
+        "If replacing gas or propane heat, what electrical service capacity and winter morning output does this design provide?",
+        "Does the written scope include capping old fuel lines, permit sign-off and third-party airflow testing?"
+      ]
+    },
+    {
+      "id": 228,
+      "state_slug": "california",
+      "city_slug": "stockton",
+      "city_display": "Stockton",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "952",
+        "953"
+      ],
+      "service_type": "ac-replacement",
+      "range_low_usd": 8000,
+      "range_high_usd": 15500,
+      "key_price_drivers": [
+        "What capacity does this condenser deliver at Northern San Joaquin Valley summer design temperatures?",
+        "How much attic duct sealing and R-value insulation is included in the quoted scope?"
+      ]
+    },
+    {
+      "id": 229,
+      "state_slug": "california",
+      "city_slug": "stockton",
+      "city_display": "Stockton",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "952",
+        "953"
+      ],
+      "service_type": "heat-pump-install",
+      "range_low_usd": 9400,
+      "range_high_usd": 18400,
+      "key_price_drivers": [
+        "Are electrical circuit additions, gas-furnace removal and California energy verification tests included?",
+        "How will the thermostat stage backup or low-ambient heating during foggy winter mornings in Stockton or Modesto?"
+      ]
+    },
+    {
+      "id": 230,
+      "state_slug": "california",
+      "city_slug": "sacramento",
+      "city_display": "Sacramento",
+      "state_display": "CA",
+      "zip_prefixes": [
+        "942",
+        "955",
+        "956",
+        "957",
+        "958",
+        "959",
+        "960",
+        "961"
+      ],
+      "service_type": "furnace-replacement",
+      "range_low_usd": 5600,
+      "range_high_usd": 10900,
+      "key_price_drivers": [
+        "How does the net installed cost of a replacement gas furnace compare with local utility heat-pump incentives in the Sacramento region?",
+        "Does the bid include attic flue venting checks, city/county permits and California duct leakage verification?"
+      ]
     }
   ]
 }

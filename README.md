@@ -1,6 +1,6 @@
 # HVACCodeCheck
 
-HVACCodeCheck helps homeowners identify display codes and compare written replacement quotes. The public catalog covers 240 entries across 10 brands. Of these, 217 cite a manufacturer's reference and 23 explain how to identify a model when the meaning is unconfirmed. The 160 planning examples cover 101 markets across 50 states and Washington, DC. They use broad ZIP prefixes and illustrative figures. The sitemap includes 414 public URLs and excludes private reports.
+HVACCodeCheck helps homeowners identify display codes and compare written replacement quotes. The public catalog covers 240 entries across 10 brands. Of these, 217 cite a manufacturer's reference and 23 explain how to identify a model when the meaning is unconfirmed. The 230 planning examples cover 129 markets across 50 states and Washington, DC, with expanded metro coverage across California and Florida. They use broad ZIP prefixes and illustrative figures. The sitemap includes 484 public URLs and excludes private reports.
 
 ## Check a local build
 

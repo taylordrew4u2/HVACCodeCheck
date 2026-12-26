@@ -980,3 +980,36 @@ test("custom 404 page embeds code search, all 10 brand links, and gates the Scop
   const onHtml = renderToStaticMarkup(await page("app/not-found.tsx").default());
   assert.match(onHtml, /href="\/quote-check\/audit"/);
 });
+
+test("canonical metadata is scoped per indexable page instead of inherited from root layout", () => {
+  assert.equal(page("app/layout.tsx").metadata.alternates, undefined);
+  assert.equal(page("app/page.tsx").metadata.alternates.canonical, "/");
+  const auditPage = page("app/quote-check/audit/page.tsx");
+  env.ENABLE_TYPED_REPORTS = "false";
+  assert.equal(auditPage.generateMetadata().alternates, undefined);
+  env.ENABLE_TYPED_REPORTS = "true";
+  assert.equal(auditPage.generateMetadata().alternates.canonical, "/quote-check/audit");
+  assert.equal(page("app/privacy/page.tsx").metadata.alternates.canonical, "/privacy");
+  assert.equal(page("app/terms/page.tsx").metadata.alternates.canonical, "/terms");
+});
+
+test("Florida and California cover every active residential 3-digit ZIP prefix with dedicated metro benchmarks", () => {
+  const ca = seed.city_cost_benchmarks.filter(c => c.state_slug === "california");
+  const fl = seed.city_cost_benchmarks.filter(c => c.state_slug === "florida");
+  assert.ok(ca.length >= 45, `expected >= 45 California benchmarks, got ${ca.length}`);
+  assert.ok(fl.length >= 38, `expected >= 38 Florida benchmarks, got ${fl.length}`);
+
+  const { localRange } = typedAudit();
+  assert.deepEqual(localRange(seed.city_cost_benchmarks, "92618", "ac-replacement"), { places: "Irvine, CA", low: 8800, high: 17200 });
+  assert.deepEqual(localRange(seed.city_cost_benchmarks, "92262", "ac-replacement"), { places: "Palm Springs, CA", low: 8700, high: 17100 });
+  assert.deepEqual(localRange(seed.city_cost_benchmarks, "94612", "heat-pump-install"), { places: "Oakland, CA", low: 10400, high: 20800 });
+  assert.deepEqual(localRange(seed.city_cost_benchmarks, "33301", "ac-replacement"), { places: "Fort Lauderdale, FL", low: 7500, high: 14600 });
+  assert.deepEqual(localRange(seed.city_cost_benchmarks, "33401", "ac-replacement"), { places: "West Palm Beach, FL", low: 7500, high: 14700 });
+  assert.deepEqual(localRange(seed.city_cost_benchmarks, "34102", "ac-replacement"), { places: "Naples, FL", low: 7600, high: 15200 });
+  assert.deepEqual(localRange(seed.city_cost_benchmarks, "34470", "heat-pump-install"), { places: "Ocala, FL", low: 6700, high: 13000 });
+
+  const sql = readFileSync("supabase/seed.sql", "utf8");
+  for (const slug of ["'fort-lauderdale'", "'west-palm-beach'", "'naples'", "'sarasota'", "'ocala'", "'irvine'", "'oakland'", "'palm-springs'", "'bakersfield'"]) {
+    assert.ok(sql.includes(slug), `supabase/seed.sql missing ${slug}`);
+  }
+});

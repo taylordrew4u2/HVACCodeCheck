@@ -109,7 +109,7 @@ npm ci
    - **Fresh, empty database:** `supabase/schema.sql` (which includes all 10 checkout/RPC migrations at the end), then `supabase/seed.sql`.
    - **Existing pre-migration database:** do **not** re-run `schema.sql`. Apply only the missing files in `supabase/migrations/`, in filename order, one file per transaction, after rehearsing them on a disposable PostgreSQL copy with Supabase roles and a restore point. Follow the checklist in `tests/checkout.md` and stop on any conflict.
    - Application code that calls the new database functions (for example `lookup_private_audit` or `hvac_checkout_step`) must not be deployed before those definitions exist and PostgREST has reloaded its schema cache (`NOTIFY pgrst, 'reload schema';`).
-3. **Verification Gate 1 (240 fault codes across 10 brands and 160 city benchmarks across all 50 states + DC):**
+3. **Verification Gate 1 (240 fault codes across 10 brands and 230 city benchmarks across all 50 states + DC):**
    - Only after explicit approval for a live catalog write, use `npm run db:seed` with the project URL and distinct public and service keys, or enable `seed_catalog` on an approved live deployment from main. Verify the public rows afterward. Leave it off for normal deployments.
 ```bash
 curl -sS "${NEXT_PUBLIC_SUPABASE_URL}/rest/v1/fault_codes?select=id" \
@@ -118,7 +118,7 @@ curl -sS "${NEXT_PUBLIC_SUPABASE_URL}/rest/v1/fault_codes?select=id" \
 
 curl -sS "${NEXT_PUBLIC_SUPABASE_URL}/rest/v1/city_cost_benchmarks?select=id" \
   -H "apikey: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}" | jq 'length'
-# Expected output: 160
+# Expected output: 230
 ```
 
 ### Phase 2: `.env.local` & Local Build Gate

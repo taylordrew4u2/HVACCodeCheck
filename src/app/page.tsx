@@ -6,30 +6,32 @@ import { BRAND_CATALOG, serviceLabel, serviceShortLabel } from "@/lib/format";
 import { listAllCityBenchmarks, listAllFaultCodes } from "@/lib/supabase";
 import type { CityCostBenchmark } from "@/lib/types";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/" },
-};
-
-function selectFeaturedMetros(cities: CityCostBenchmark[], limit = 18): CityCostBenchmark[] {
+function selectFeaturedMetros(cities: CityCostBenchmark[], limit = 24): CityCostBenchmark[] {
   const preferredSlugs = [
-    "new-york-city",
     "los-angeles",
-    "chicago",
+    "miami",
+    "irvine",
+    "tampa",
+    "san-diego",
+    "orlando",
+    "san-francisco",
+    "fort-lauderdale",
+    "oakland",
+    "west-palm-beach",
+    "san-jose",
+    "jacksonville",
+    "sacramento",
+    "naples",
+    "palm-springs",
+    "sarasota",
+    "riverside",
+    "fort-myers",
+    "new-york-city",
     "dallas",
     "houston",
+    "chicago",
     "phoenix",
-    "philadelphia",
     "atlanta",
-    "miami",
-    "boston",
-    "seattle",
-    "denver",
-    "san-francisco",
-    "detroit",
-    "minneapolis",
-    "charlotte",
-    "boise",
-    "salt-lake-city",
   ];
   const picked: CityCostBenchmark[] = [];
   const seenCities = new Set<string>();
@@ -54,17 +56,23 @@ function selectFeaturedMetros(cities: CityCostBenchmark[], limit = 18): CityCost
   return picked;
 }
 
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
+
 export default async function HomePage() {
   const [codes, cities] = await Promise.all([listAllFaultCodes(), listAllCityBenchmarks()]);
   const typedReportsEnabled = process.env.ENABLE_TYPED_REPORTS === "true";
-  const featuredCities = selectFeaturedMetros(cities, 18);
+  const featuredCities = selectFeaturedMetros(cities, 24);
+  const caCount = cities.filter((c) => c.state_slug === "california").length;
+  const flCount = cities.filter((c) => c.state_slug === "florida").length;
 
   return (
     <div className="space-y-12">
       <section className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
         <div className="space-y-4 lg:col-span-6">
           <span className="inline-block rounded-full bg-slate-200 px-3 py-1 text-xs font-bold uppercase tracking-wider text-slate-700">
-            {codes.length} code guides &bull; Cost examples for all 50 states and DC
+            {codes.length} code guides &bull; Deep California &amp; Florida + 50-state cost examples
           </span>
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
             What does the code on your HVAC system mean?
@@ -135,12 +143,14 @@ export default async function HomePage() {
 
       <section id="costs" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-2xl font-bold text-slate-900">HVAC Replacement Cost Examples</h2>
+          <h2 className="text-2xl font-bold text-slate-900">California, Florida &amp; Nationwide Replacement Cost Examples</h2>
           <Link href="/costs" className="text-sm font-semibold text-slate-700 underline underline-offset-2 hover:text-slate-950">
-            Browse {cities.length} planning examples by ZIP &rarr;
+            Browse all {cities.length} planning examples by ZIP &rarr;
           </Link>
         </div>
-        <p className="text-sm text-slate-600">These illustrative ranges help you plan a budget. Ask local installers for current prices for your home.</p>
+        <p className="text-sm text-slate-600">
+          Includes expanded metro and county coverage across California ({caCount} examples) and Florida ({flCount} examples) alongside every US state and DC. These illustrative ranges help you plan a budget; ask local installers for current prices for your home.
+        </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {featuredCities.map((city) => (
             <Link

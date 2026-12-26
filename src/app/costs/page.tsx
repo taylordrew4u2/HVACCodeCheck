@@ -3,11 +3,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { jsonLd, serviceLabel, zipPrefixLabel } from "@/lib/format";
 import { listAllCityBenchmarks } from "@/lib/supabase";
+import type { CityCostBenchmark } from "@/lib/types";
 
 export const metadata: Metadata = {
-  title: "Regional HVAC Replacement Cost Examples and Quote Checklist",
+  title: "Regional HVAC Replacement Cost Examples — California, Florida & All 50 States",
   description:
-    "Explore illustrative planning ranges for central AC, gas furnaces and heat pumps across all 50 states and DC. Services vary by ZIP prefix.",
+    "Explore illustrative planning ranges for central AC, gas furnaces and heat pumps with expanded metro coverage in California and Florida plus all 50 states and DC.",
   alternates: { canonical: "/costs" },
 };
 
@@ -17,19 +18,33 @@ const SERVICE_GROUPS = [
     summary: "Does the bid cover the indoor coil, outdoor unit and refrigerant lines?",
   },
   {
-    slug: "furnace-replacement",
-    summary: "Does the bid include any venting or drainage changes the new furnace needs?",
-  },
-  {
     slug: "heat-pump-install",
     summary: "How much heat can this model deliver on cold days, and does the bid include backup heat?",
   },
+  {
+    slug: "furnace-replacement",
+    summary: "Does the bid include any venting or drainage changes the new furnace needs?",
+  },
 ] as const;
+
+function prioritizeSpotlightStates(rows: CityCostBenchmark[]): CityCostBenchmark[] {
+  const rank = (stateSlug: string) =>
+    stateSlug === "california" ? 0 : stateSlug === "florida" ? 1 : 2;
+  return [...rows].sort((a, b) => {
+    const rDiff = rank(a.state_slug) - rank(b.state_slug);
+    if (rDiff !== 0) return rDiff;
+    const sDiff = a.state_slug.localeCompare(b.state_slug);
+    if (sDiff !== 0) return sDiff;
+    return a.city_display.localeCompare(b.city_display);
+  });
+}
 
 export default async function RegionalCostsDirectoryPage() {
   const cities = await listAllCityBenchmarks();
   const typedReportsEnabled = process.env.ENABLE_TYPED_REPORTS === "true";
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://hvaccodecheck.com";
+  const caCount = cities.filter((c) => c.state_slug === "california").length;
+  const flCount = cities.filter((c) => c.state_slug === "florida").length;
 
   const structuredData = {
     "@context": "https://schema.org",
@@ -48,18 +63,21 @@ export default async function RegionalCostsDirectoryPage() {
           <Link href="/" className="hover:text-slate-900">Home</Link> /{" "}
           <span className="font-semibold text-slate-800">Regional Costs</span>
         </nav>
+        <span className="inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-amber-900">
+          Expanded California ({caCount}) &amp; Florida ({flCount}) Metro Coverage &bull; All 50 States + DC
+        </span>
         <h1 className="text-3xl font-extrabold text-slate-950">
           Regional HVAC Replacement Cost Benchmarks
         </h1>
         <p className="max-w-3xl text-sm text-slate-600 sm:text-base">
-          Browse {cities.length} illustrative planning examples across all 50 states and Washington, DC. These ranges assume standard residential installations and exclude major ductwork and electrical panel upgrades. We have no verified local bid data behind these figures. Use the questions below to compare written quotes.
+          Browse {cities.length} illustrative planning examples across all 50 states and Washington, DC—led by deep metro and county guides across California and Florida. These ranges assume standard residential installations and exclude major ductwork and electrical panel upgrades. We have no verified local bid data behind these figures. Use the questions below to compare written quotes.
         </p>
       </div>
 
       <CostFinder cities={cities} />
 
       {SERVICE_GROUPS.map((group) => {
-        const rows = cities.filter((c) => c.service_type === group.slug);
+        const rows = prioritizeSpotlightStates(cities.filter((c) => c.service_type === group.slug));
         if (!rows.length) return null;
         return (
           <section key={group.slug} id={group.slug} className="space-y-4">
@@ -70,11 +88,14 @@ export default async function RegionalCostsDirectoryPage() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {rows.map((city) => {
                 const midpoint = Math.round((city.range_low_usd + city.range_high_usd) / 2);
+                const isSpotlight = city.state_slug === "california" || city.state_slug === "florida";
                 return (
                   <Link
                     key={city.id}
                     href={`/costs/${city.service_type}/${city.state_slug}/${city.city_slug}`}
-                    className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-slate-900"
+                    className={`flex flex-col justify-between rounded-xl border bg-white p-5 shadow-sm transition hover:border-slate-900 ${
+                      isSpotlight ? "border-amber-300" : "border-slate-200"
+                    }`}
                   >
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-2">
