@@ -66,6 +66,15 @@ async function get(path) {
   pages.set(path, body)
   return body
 }
+function checkCanonical(html, path, expected) {
+  const markup = html.replace(/<script\b[^>]*>.*?<\/script>/gis, '')
+  const links = markup.match(/<link\b[^>]*\srel=["']canonical["'][^>]*>/gi) || []
+  assert.equal(links.length, expected === null ? 0 : 1, path + ' unexpected canonical count')
+  if (expected !== null) {
+    const href = links[0].match(/\shref=["']([^"']+)["']/i)?.[1]
+    assert.equal(href && new URL(href).href, expected, path + ' wrong canonical link')
+  }
+}
 async function sitemapPaths() {
   const xml = await get('/sitemap.xml')
   const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => new URL(m[1]))
@@ -116,6 +125,7 @@ const checks = {
     const miss = await fetch(base + '/codes/unlisted-oem-404-check', { headers, redirect: 'manual', signal: AbortSignal.timeout(20000) })
     assert.equal(miss.status, 404, 'Unknown route returned ' + miss.status + ' instead of 404')
     const missHtml = await miss.text()
+    checkCanonical(missHtml, '/codes/unlisted-oem-404-check', null)
     assert.match(missHtml, /Page or Fault Code Not Found/i, 'Custom 404 heading missing')
     assert.match(missHtml, /href="\/codes\/carrier"/, 'Custom 404 brand recovery links missing')
   },
@@ -145,15 +155,14 @@ const checks = {
     const paths = await sitemapPaths()
     await mapLimit(paths, 8, async path => {
       const html = await get(path)
-      const links = html.match(/<link\b[^>]*\brel="canonical"[^>]*>/gi) || []
-      assert.equal(links.length, 1, path + ' expected one canonical link')
-      const href = links[0].match(/\bhref="([^"]+)"/i)?.[1]
-      assert(href && new URL(href).href === canonical + path, path + ' wrong canonical link')
+      checkCanonical(html, path, canonical + path)
       assert.match(html, /<main\b/i, path + ' missing main content')
     })
     console.log('Verified all ' + paths.length + ' sitemap URLs and canonical links.')
   },
-  async legal() { for (const path of ['/privacy','/terms']) await get(path) },
+  async legal() {
+    for (const path of ['/privacy', '/terms']) checkCanonical(await get(path), path, canonical + path)
+  },
   async redirect() {
     if (local) {
       const response = await new Promise((resolve,reject) => {
@@ -196,7 +205,9 @@ const checks = {
 
 if (expectTypedReports) {
   checks.typedReports = async () => {
-    const auditMain = await quoteContent('/quote-check/audit')
+    const path = '/quote-check/audit'
+    const auditMain = await quoteContent(path)
+    checkCanonical(await get(path), path, canonical + path)
     assert.match(auditMain, /HVAC Quote Scope Report/i, '/quote-check/audit missing heading')
     assert.match(auditMain, /<form\b/i, '/quote-check/audit missing form')
     const checkHtml = await get('/quote-check')

@@ -715,6 +715,19 @@ test("the form ships none of the paid report wording to the browser", () => {
   assert.doesNotMatch(source, /typed-audit|scorer/);
 });
 
+test("canonical links belong to public pages, including the audit form only when enabled", () => {
+  assert.equal(page("app/layout.tsx").metadata.alternates?.canonical, undefined);
+  for (const path of ["/", "/privacy", "/terms"]) {
+    const file = path === "/" ? "app/page.tsx" : "app" + path + "/page.tsx";
+    assert.equal(page(file).metadata.alternates.canonical, path);
+  }
+  const audit = page("app/quote-check/audit/page.tsx");
+  env.ENABLE_TYPED_REPORTS = "false";
+  assert.equal(audit.generateMetadata().alternates?.canonical, undefined);
+  env.ENABLE_TYPED_REPORTS = "true";
+  assert.equal(audit.generateMetadata().alternates.canonical, "/quote-check/audit");
+});
+
 test("the report form page does not exist until typed reports are switched on, and is never prerendered", () => {
   const { default: Page, dynamic } = page("app/quote-check/audit/page.tsx");
   assert.equal(dynamic, "force-dynamic");

@@ -10,7 +10,6 @@ export const metadata: Metadata = {
   },
   description:
     "Look up 240 HVAC codes and indicator patterns across 10 brands. Compare written quotes with planning examples for all 50 states and DC.",
-  alternates: { canonical: "/" },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "48x48" },

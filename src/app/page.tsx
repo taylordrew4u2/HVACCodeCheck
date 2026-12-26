@@ -1,9 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { CodeSearch } from "@/components/CodeSearch";
 import { QuoteChecklist } from "@/components/QuoteChecklist";
 import { BRAND_CATALOG, serviceLabel, serviceShortLabel } from "@/lib/format";
 import { listAllCityBenchmarks, listAllFaultCodes } from "@/lib/supabase";
 import type { CityCostBenchmark } from "@/lib/types";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
 
 function selectFeaturedMetros(cities: CityCostBenchmark[], limit = 18): CityCostBenchmark[] {
   const preferredSlugs = [

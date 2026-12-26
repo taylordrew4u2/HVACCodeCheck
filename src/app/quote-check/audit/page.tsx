@@ -6,10 +6,14 @@ import { QuoteAuditForm } from "@/components/QuoteAuditForm";
 // could show a form whose save route is closed.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "HVAC Quote Scope Report",
-  description: "Type what your HVAC replacement quote says and get a scope report on a private link.",
-};
+export function generateMetadata(): Metadata {
+  if (process.env.ENABLE_TYPED_REPORTS !== "true") return {};
+  return {
+    title: "HVAC Quote Scope Report",
+    description: "Type what your HVAC replacement quote says and get a scope report on a private link.",
+    alternates: { canonical: "/quote-check/audit" },
+  };
+}
 
 export default function QuoteAuditPage() {
   if (process.env.ENABLE_TYPED_REPORTS !== "true") notFound();
