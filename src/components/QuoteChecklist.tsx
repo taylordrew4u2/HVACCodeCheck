@@ -1,12 +1,12 @@
 "use client";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CHECKLIST_ITEMS as items } from "@/lib/checklist";
+import { QuoteAuditForm, QuoteItems, emptyFlags } from "@/components/QuoteAuditForm";
+import { askedItems, CHECKLIST_ITEMS as items } from "@/lib/checklist";
 import { computeScopeScore } from "@/lib/scorer";
-import type { ScopeFlags } from "@/lib/types";
+import type { ScopeFlags, TypedJob } from "@/lib/types";
 
 const fields = Object.keys(items) as (keyof ScopeFlags)[];
-const empty = Object.fromEntries(fields.map(field => [field, false])) as Record<keyof ScopeFlags, boolean>;
 
 function PrintGroup({ checked, entries }: { checked: boolean; entries: (keyof ScopeFlags)[] }) {
   return (
@@ -24,55 +24,94 @@ function PrintGroup({ checked, entries }: { checked: boolean; entries: (keyof Sc
             </li>
           ))}
         </ul>
-      ) : <p>All nine items marked.</p>}
+      ) : <p>All items marked.</p>}
     </section>
   );
 }
 
-export function QuoteChecklist() {
-  const [flags, setFlags] = useState(empty);
+export function QuoteChecklist({ reports }: { reports?: { price: string | null } }) {
+  const [flags, setFlags] = useState(emptyFlags);
+  const [reviewing, setReviewing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [job, setJob] = useState<TypedJob | "">("");
+  const panel = useRef<HTMLElement>(null);
   const printHint = useId();
-  const { score, deductions } = computeScopeScore(flags);
-  const checked = fields.filter(field => flags[field]);
+  const asked = job ? askedItems(job) : fields;
+  // The report scorer counts items outside the chosen job as covered.
+  // Keep the original selections intact if the customer changes jobs.
+  const scored = { ...flags };
+  for (const field of fields) if (!asked.includes(field)) scored[field] = true;
+  const { score } = computeScopeScore(scored);
+  const checked = asked.filter(field => flags[field]);
   const canPrint = checked.length > 0;
 
+  function changeReview(open: boolean) {
+    setReviewing(open);
+    if (!open) setJob("");
+    requestAnimationFrame(() => {
+      const node = panel.current;
+      node?.querySelector<HTMLElement>(open ? "select" : "button")?.focus({ preventScroll: true });
+      node?.scrollIntoView({ block: "nearest" });
+    });
+  }
+
   return (
-    <section className="quote-checklist site-card print:hidden">
-      <fieldset className="min-w-0">
-        <legend className="text-xl font-bold leading-tight tracking-tight sm:text-2xl">What does your replacement quote include?</legend>
-        <p className="mb-5 mt-2 text-[#506573]">Check each item you can find in writing. Your answers stay in this tab unless you print or save a copy.</p>
-        {fields.map(field => (
-          <label key={field} className="flex min-h-12 cursor-pointer items-center gap-3 border-t border-[#dce5e9] py-3 text-[15px] hover:bg-[#f4f8f9] focus-within:bg-[#f4f8f9]">
-            <input type="checkbox" className="h-5 w-5 shrink-0 cursor-pointer accent-[#17546b]" checked={flags[field]}
-              onChange={e => setFlags({...flags, [field]: e.target.checked})} />
-            {items[field]}
-          </label>
-        ))}
-      </fieldset>
-      <div className="mt-4 rounded-xl bg-[#102c3d] p-5 text-white" aria-live="polite">
-        <p className="flex items-baseline justify-between gap-3 font-semibold">
-          Scope score <span className="text-xl font-bold tabular-nums">{score}/100</span>
-        </p>
-        <progress aria-label="Scope score" className="my-3 block h-2 w-full overflow-hidden rounded-full accent-[#ffb331]" value={score} max={100} />
-        <p className="text-sm leading-relaxed text-[#d1e0e9]">
-          {deductions.length ? 'Ask about the unchecked items before signing.' : 'All nine items marked.'} This weighted score measures written coverage only.
-        </p>
+    <section className="quote-checklist print:hidden" aria-label="Replacement quote checklist">
+      <div className="site-card">
+        <fieldset className="min-w-0" disabled={busy}>
+          <legend>What’s included?</legend>
+          <p className="mb-4 mt-2 text-sm text-[#506573]">
+            Check only what you can find in writing. Your answers stay in this tab{reports ? " unless you submit a report" : ""}.
+          </p>
+          <QuoteItems asked={asked} flags={flags} onChange={setFlags} />
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+            <button type="button" className="site-link py-2" onClick={() => {
+              setFlags(emptyFlags);
+              setJob("");
+              setReviewing(false);
+            }}>Clear answers</button>
+            <button type="button" className="site-link py-2 disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={!canPrint} aria-describedby={printHint} onClick={() => window.print()}>
+              Print checklist
+            </button>
+          </div>
+          <p id={printHint} className="mt-1 text-sm text-[#506573]">
+            {canPrint ? "Clearing answers won’t erase printed or saved copies." : "Check at least one item to print."}
+          </p>
+        </fieldset>
       </div>
-      <div className="site-actions mt-5">
-        <button
-          type="button"
-          className="site-button disabled:cursor-not-allowed disabled:opacity-60"
-          disabled={!canPrint}
-          aria-describedby={printHint}
-          onClick={() => window.print()}
-        >
-          Print checklist
-        </button>
-        <button type="button" className="site-link px-2 py-3 text-sm" onClick={() => setFlags(empty)}>Clear answers</button>
-      </div>
-      <p id={printHint} className="mt-2 text-sm text-[#506573]">
-        {canPrint ? "Clearing answers won’t erase printed or saved copies." : "Check at least one item to print."}
-      </p>
+      <aside className="site-card quote-panel" ref={panel}>
+        <div className="quote-score" aria-live="polite" aria-atomic="true">
+          <div className="flex items-center justify-between gap-2 font-bold">
+            Scope score <span className="text-2xl tracking-tight">{score}/100</span>
+          </div>
+          <progress aria-label="Scope score" value={score} max={100} />
+          <p>{checked.length} of {asked.length} items checked. The score measures written coverage only.</p>
+        </div>
+        {reports && reviewing ? (
+          <QuoteAuditForm review={{ flags, job, setJob, setBusy, cancel: () => changeReview(false) }} />
+        ) : (
+          <>
+            <h2>Know what to ask next</h2>
+            {reports ? (
+              <>
+                <p className="mt-2 text-[#506573]">
+                  Use your checklist to see which items need a closer look. You can review your answers before creating your summary.
+                </p>
+                <button type="button" className="site-button mt-5 w-full" onClick={() => changeReview(true)}>
+                  Use my answers <span aria-hidden="true">→</span>
+                </button>
+                <p className="mt-3 text-sm text-[#506573]">
+                  Free summary. No account or card required.
+                  {reports.price && <> The optional full report costs {reports.price} once.</>}
+                </p>
+              </>
+            ) : (
+              <p className="mt-2 text-[#506573]">Print the checklist and ask your installer about any unchecked items before signing.</p>
+            )}
+          </>
+        )}
+      </aside>
 
       {/* Outside the page grid so print and keyboard shortcuts use the same full-width sheet. */}
       {canPrint && createPortal(
@@ -89,7 +128,7 @@ export function QuoteChecklist() {
           </header>
           <p>Your score reflects the items you found in writing. Some items count more than others. An unchecked item may still be included in your quote.</p>
           <PrintGroup checked entries={checked} />
-          <PrintGroup checked={false} entries={fields.filter(field => !flags[field])} />
+          <PrintGroup checked={false} entries={asked.filter(field => !flags[field])} />
         </article>,
         document.body
       )}

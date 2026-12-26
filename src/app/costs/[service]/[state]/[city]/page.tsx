@@ -1,3 +1,4 @@
+import { reportOptions } from "@/lib/report-options";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -36,7 +37,7 @@ export default async function CityCostPage({ params }: Props) {
   if (!row) notFound();
   const svcTitle = serviceLabel(row.service_type);
   const midpoint = Math.round((row.range_low_usd + row.range_high_usd) / 2);
-  const typedReportsEnabled = process.env.ENABLE_TYPED_REPORTS === "true";
+  const reports = reportOptions();
 
   const sameCityOtherService = allBenchmarks.filter(
     (b) => b.city_slug === row.city_slug && b.state_slug === row.state_slug && b.service_type !== row.service_type
@@ -117,26 +118,17 @@ export default async function CityCostPage({ params }: Props) {
           </section>
         </div>
 
-        <div id="compare" className="grid scroll-mt-5 items-start gap-5 lg:grid-cols-[1.45fr_1fr]">
-          <QuoteChecklist />
-          <div className="space-y-5">
-            <section className="site-card">
-              <h2 className="text-xl font-bold tracking-tight">Comparing two estimates?</h2>
-              <p className="mt-2 text-[#506573]">Print a blank worksheet to compare costs and coverage side by side.</p>
-              <Link href="/quote-check" className="site-link mt-3 inline-block">Get the quote comparison worksheet →</Link>
-            </section>
-            {typedReportsEnabled && (
-              <section className="site-card">
-                <h2 className="text-xl font-bold tracking-tight">Get a private quote report</h2>
-                <p className="mt-2 text-[#506573]">
-                  Enter your job details online for a private summary. If your ZIP prefix and job type match an example,
-                  the report includes a sample price range.{process.env.ENABLE_STRIPE_PAYMENTS === "true" && " The full report is a paid option."}
-                </p>
-                <Link href="/quote-check/audit" prefetch={false} className="site-button mt-4">Build a private report →</Link>
-              </section>
-            )}
-          </div>
+        <div id="compare" className="scroll-mt-5">
+          <QuoteChecklist reports={reports} />
         </div>
+        <section className="site-card space-y-3">
+          <h2>Comparing two estimates?</h2>
+          <p>Print a blank worksheet to compare costs and coverage side by side.</p>
+          <div className="site-actions">
+            <Link href="/quote-check" className="site-link">Get the quote comparison worksheet →</Link>
+            {reports && <Link href="/quote-check/audit" prefetch={false} className="site-link">Start a separate private report</Link>}
+          </div>
+        </section>
 
         {related.length > 0 && (
           <section>

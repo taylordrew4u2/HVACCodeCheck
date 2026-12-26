@@ -101,10 +101,11 @@ async function quoteContent(path) {
 }
 const checks = {
   async homepage() {
-    // Allow the shared navigation to propagate before checking the new directories.
+    // Wait for the checklist update to propagate before checking all city pages.
     let main = await quoteContent('/')
-    for (let attempt = 0; !local && !(await get('/')).includes('id="primary-links"') && attempt < 6; attempt++) {
+    for (let attempt = 0; !local && !(await get('/quote-check')).includes('quote-score') && attempt < 6; attempt++) {
       await new Promise(resolve => setTimeout(resolve, 5000))
+      pages.delete('/quote-check')
       pages.delete('/')
       main = await quoteContent('/')
     }
@@ -222,6 +223,17 @@ const checks = {
       if (path !== '/quote-check') assert.match(main, /href="\/quote-check"/, path + ' missing comparison link')
       const boxes = main.match(/<input\b[^>]*\stype\s*=\s*["']?checkbox\b/gi) || []
       assert.equal(boxes.length, 9, path + ' expected nine checklist items')
+      assert.doesNotMatch(main, /<input\b[^>]*\schecked\b/i, path + ' preselected a checklist answer')
+      assert.match(main, /class="quote-score"/, path + ' missing review panel')
+      if (expectTypedReports) {
+        assert.match(main, /<button\b[^>]*>Use my answers/i, path + ' missing checklist handoff')
+        assert.doesNotMatch(main, /<form\b/i, path + ' report form should wait for review')
+        if (expectStripeSales) {
+          const cents = Number(cfg.STRIPE_AUDIT_PRICE_CENTS || 1500)
+          const price = '$' + (cents / 100).toFixed(cents % 100 ? 2 : 0)
+          assert(main.replaceAll('<!-- -->', '').includes('optional full report costs ' + price + ' once'), path + ' wrong report price')
+        }
+      }
       assert.match(main, /<progress\b[^>]*aria-label="Scope score"/i, path + ' missing scope score')
       assert.match(main, /<button\b[^>]*>Clear answers<\/button>/i, path + ' missing clear button')
       assert.match(main, /<button\b[^>]*\sdisabled\b[^>]*>Print checklist<\/button>/i, path + ' print must start disabled')
@@ -246,6 +258,7 @@ if (expectTypedReports) {
     checkCanonical(await get(path), path, canonical + path)
     assert.match(auditMain, /HVAC Quote Scope Report/i, '/quote-check/audit missing heading')
     assert.match(auditMain, /<form\b/i, '/quote-check/audit missing form')
+    assert.match(auditMain, /See my free summary/, 'Missing free report action')
     const auditHref = (await get('/quote-check/audit')).match(/<link\b[^>]*\brel="canonical"[^>]*>/i)?.[0]?.match(/\bhref="([^"]+)"/i)?.[1]
     assert(auditHref && new URL(auditHref).href === canonical + '/quote-check/audit', '/quote-check/audit wrong canonical link')
     const checkHtml = await get('/quote-check')

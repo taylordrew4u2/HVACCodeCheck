@@ -1,3 +1,4 @@
+import { reportOptions } from "@/lib/report-options";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,7 +18,8 @@ export function generateMetadata(): Metadata {
 }
 
 export default function QuoteAuditPage() {
-  if (process.env.ENABLE_TYPED_REPORTS !== "true") notFound();
+  const reports = reportOptions();
+  if (!reports) notFound();
   return (
     <div className="site-page site-narrow">
       <section className="site-hero">
@@ -31,7 +33,7 @@ export default function QuoteAuditPage() {
         <h1>HVAC Quote Scope Report</h1>
         <p>
           Tell us what your quote includes. We’ll use your answers to create a free summary with a private link. No account or file needed.
-          {process.env.ENABLE_STRIPE_PAYMENTS === "true" && " The full report is a paid option."}
+          {reports.price && <> The full report is a paid option with a one-time price of {reports.price}.</>}
         </p>
       </section>
       <div className="site-content site-narrow">

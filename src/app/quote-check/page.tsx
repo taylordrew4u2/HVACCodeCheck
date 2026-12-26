@@ -1,3 +1,4 @@
+import { reportOptions } from "@/lib/report-options";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { QuoteChecklist } from "@/components/QuoteChecklist";
@@ -9,31 +10,34 @@ export const metadata: Metadata = {
 };
 
 export default function QuoteCheckPage() {
-  const typedReportsEnabled = process.env.ENABLE_TYPED_REPORTS === "true";
+  const reports = reportOptions();
 
   return (
-    <div className="site-page site-narrow">
+    <div className="site-page">
       <section className="site-hero">
         <nav aria-label="Breadcrumb">
           <Link href="/">Home</Link>
           <span aria-hidden="true">/</span>
           <span aria-current="page">Quote checklist</span>
         </nav>
-        <h1>Check a replacement quote</h1>
-        <p>
-          Review one estimate with the free checklist below. To compare two quotes side by side, print the blank one-page worksheet.
-        </p>
-        <div className="site-actions">
-          <a href="#checklist" className="site-button">Check one quote</a>
-          <a href="/hvac-quote-comparison.pdf" download className="site-button-secondary">
-            Download two-quote worksheet (PDF)
-          </a>
-        </div>
+        <span className="quote-eyebrow">Free quote checklist</span>
+        <h1>What’s missing from your quote?</h1>
+        <p>Check what your installer put in writing. {reports ? "Get a free summary of what to ask before signing." : "Print a list of what to ask about before you sign."}</p>
       </section>
-      <div className="site-content site-narrow">
+      <div className="site-content">
         <div id="checklist" className="scroll-mt-5">
-          <QuoteChecklist />
+          <QuoteChecklist reports={reports} />
         </div>
+        <section className="site-card space-y-3">
+          <h2>Comparing two estimates?</h2>
+          <p>Print a blank, one-page worksheet to compare costs and coverage side by side.</p>
+          <div className="site-actions">
+            <a href="/hvac-quote-comparison.pdf" download className="site-button-secondary">
+              Download two-quote worksheet (PDF)
+            </a>
+            {reports && <Link href="/quote-check/audit" prefetch={false} className="site-link">Start a separate private report</Link>}
+          </div>
+        </section>
         <section className="site-card space-y-3">
           <h2 className="text-xl font-bold tracking-tight">How do I compare warranty coverage?</h2>
           <p>
@@ -48,16 +52,6 @@ export default function QuoteCheckPage() {
             <Link href="/costs" className="site-link">regional HVAC cost examples</Link>.
           </p>
         </section>
-        {typedReportsEnabled && (
-          <section className="site-card space-y-3">
-            <h2 className="text-xl font-bold tracking-tight">Want a private quote report?</h2>
-            <p>
-              On the next page, enter your job type and select the items in your quote. You can add a total and ZIP code for regional context.
-              The site receives those answers when you submit the form. Your checklist here stays in this tab.
-            </p>
-            <Link href="/quote-check/audit" className="site-button">Build a private quote report</Link>
-          </section>
-        )}
       </div>
     </div>
   );

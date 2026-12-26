@@ -103,6 +103,7 @@ class MockStripe {
 const imports = {
   "next/navigation": { notFound: () => { throw new Error("NOT_FOUND"); } },
   "@/components/ReportActions": {ReportActions: () => null},
+  "@/components/EditQuote": { EditQuote: () => null },
   "./PaymentStatus": {PaymentStatus: () => "synthetic status button"},
   "./UnlockButton": { UnlockButton: () => "synthetic buy button" },
   crypto: require("node:crypto"), "@/lib/gemini": {}, "@/lib/scorer": {}, "@/lib/quote-input": {},

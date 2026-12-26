@@ -91,10 +91,17 @@ const typedRoute = once(() => load("app/api/quote-audit/route.ts", {
   get "@/lib/quote-input"() { return quoteInput(); }, get "@/lib/typed-audit"() { return typedAudit(); },
 }).POST);
 const middleware = once(() => load("middleware.ts", { "next/server": next }).middleware);
-const auditForm = once(() => load("components/QuoteAuditForm.tsx", {
+const quoteForm = once(() => load("components/QuoteAuditForm.tsx", {
   react: require("react"), "react/jsx-runtime": require("react/jsx-runtime"),
   "next/navigation": { useRouter: () => ({ push() {} }) }, get "@/lib/checklist"() { return checklist(); },
-}).QuoteAuditForm);
+}));
+const auditForm = () => quoteForm().QuoteAuditForm;
+const checkoutPricing = load("lib/checkout.ts", { "node:crypto": require("node:crypto") });
+const reportOptions = load("lib/report-options.ts", { "./checkout": checkoutPricing });
+const checklistView = once(() => load("components/QuoteChecklist.tsx", {
+  react: require("react"), "react-dom": require("react-dom"), "react/jsx-runtime": require("react/jsx-runtime"),
+  "@/lib/scorer": load("lib/scorer.ts"), "@/lib/checklist": checklist(), "@/components/QuoteAuditForm": quoteForm(),
+}));
 const componentImports = {
   react: require("react"), "react/jsx-runtime": require("react/jsx-runtime"),
   "next/link": require("next/link"), get "@/lib/format"() { return format(); },
@@ -104,8 +111,9 @@ const costFinder = load("components/CostFinder.tsx", componentImports);
 
 const reportScreen = once(() => load("app/quote-check/report/[token]/Report.tsx", {
   "react/jsx-runtime": require("react/jsx-runtime"),
-  "@/lib/checkout": { canPurchase: () => true, newCheckoutsEnabled: () => true, priceCents: () => 1500 },
+  "@/lib/checkout": { ...checkoutPricing, canPurchase: () => true, newCheckoutsEnabled: () => true },
   "@/components/ReportActions": reportActions,
+  "@/components/EditQuote": { EditQuote: () => createElement("button", null, "Edit answers") },
   "./PaymentStatus": { PaymentStatus: () => null },
   "./UnlockButton": { UnlockButton: ({ label }) => createElement("button", null, label ?? "default unlock label") },
 }).Report);
@@ -129,13 +137,15 @@ const page = (file, catalog = seed) => load(file, {
   "next/navigation": { notFound() { throw new Error("not found"); } },
   "@/lib/supabase": load("lib/supabase.ts", { "@supabase/supabase-js": require("@supabase/supabase-js"), "./seed-fallback.json": catalog }),
   "@/components/CostFinder": costFinder,
-  "@/components/QuoteChecklist": { QuoteChecklist: () => null },
+  "@/components/QuoteChecklist": checklistView(),
+  "@/lib/report-options": reportOptions,
   "@/components/QuoteAuditForm": { QuoteAuditForm: () => createElement("form", { "data-typed-form": "" }) },
   "@/components/CodeSearch": { CodeSearch: (...args) => codeSearch().CodeSearch(...args) },
   "@/components/HomeLookup": homeLookup,
   "@/components/SiteHeader": siteHeader("/codes"),
   "./home.css": {},
   "./site.css": {},
+  "./quote-flow.css": {},
   "./globals.css": {},
   get "@/lib/format"() { return format(); },
 });
@@ -527,10 +537,7 @@ test("the checklist shows its nine items from one shared list", () => {
     "Permit and final inspection", "Manual J sizing calculation",
     "Length of labor warranty", "Parts and compressor warranty terms",
   ]);
-  const { QuoteChecklist } = load("components/QuoteChecklist.tsx", {
-    react: require("react"), "react-dom": require("react-dom"), "react/jsx-runtime": require("react/jsx-runtime"),
-    "@/lib/scorer": load("lib/scorer.ts"), get "@/lib/checklist"() { return checklist(); },
-  });
+  const { QuoteChecklist } = checklistView();
   const html = renderToStaticMarkup(createElement(QuoteChecklist));
   assert.equal(html.match(/type="checkbox"/g).length, 9);
   let from = 0;
@@ -881,19 +888,21 @@ test("an unpaid typed report says it was built from typed answers, not from the 
   const row = typedRow({ flags: without("permit_and_inspection_included", "labor_warranty_stated") }, PHOENIX);
   const html = reportHtml(row);
   assert.doesNotMatch(html, /Forensic|Line-by-Line|Interrogation|blur-sm|Not clearly stated/);
-  assert.match(html, /Quote scope report from your answers/);
+  assert.match(html, /Your free summary/);
   assert.match(html, /Central AC replacement/);
-  assert.match(html, /One-time \$15\.00 unlock via Stripe/);
-  assert.match(html, /why each of the 2 items not found matters, 8 questions to ask before signing/);
+  assert.match(html, /once · No subscription/);
+  assert.match(html, /One payment through Stripe. Your summary stays free/);
+  assert.match(html, /See why each of the 2 unchecked items matters/);
+  assert.match(html, /8 questions, including 2 about your unchecked items/);
   assert.match(html, /We have not seen your quote/);
-  assert.match(html, /<button>Unlock the full report<\/button>/);
+  assert.match(html, /<button>Unlock full report · \$15<\/button>/);
   for (const line of paidLines(row)) assert.ok(!html.includes(shown(line)), "paid wording on an unpaid page: " + line);
 });
 
 test("a typed report counts one missing item as one item, and says so when nothing is missing", () => {
-  assert.match(reportHtml(typedRow({ flags: without("electrical_work_specified") })), /why the 1 item not found matters, 7 questions to ask/);
+  assert.match(reportHtml(typedRow({ flags: without("electrical_work_specified") })), /See why the unchecked item matters.*7 questions, including 1 about your unchecked item/s);
   const none = reportHtml(typedRow({ totalUsd: null }, PHOENIX));
-  assert.match(none, /Nothing was missing from your answers, so this adds only 6 standard questions/);
+  assert.match(none, /Your checklist has no gaps.*6 questions to ask any installer/s);
   assert.match(none, /Not entered/);
 });
 
@@ -933,7 +942,11 @@ test("city cost benchmark page renders typed report CTA only when ENABLE_TYPED_R
   env.ENABLE_TYPED_REPORTS = "true";
   const onHtml = await render(CITY_PAGE, params);
   assert.match(onHtml, /href="\/quote-check\/audit"/);
-  assert.equal((onHtml.match(/type="checkbox"/g) || []).length, 0, "CTA adds zero extra checkboxes");
+  for (const html of [offHtml, onHtml]) {
+    assert.equal((html.match(/type="checkbox"/g) || []).length, 9, "one checklist in either state");
+  }
+  assert.match(onHtml, /Use my answers/);
+  assert.doesNotMatch(offHtml, /Use my answers/);
   assert.doesNotMatch(onHtml, /type="file"|\bupload\b|\bAI[- ]/i);
 });
 
@@ -1118,4 +1131,63 @@ test("Florida and California cover every active residential 3-digit ZIP prefix w
   for (const slug of ["'fort-lauderdale'", "'west-palm-beach'", "'naples'", "'sarasota'", "'ocala'", "'irvine'", "'oakland'", "'palm-springs'", "'bakersfield'"]) {
     assert.ok(sql.includes(slug), `supabase/seed.sql missing ${slug}`);
   }
+});
+
+test("the optional checklist review uses configured pricing only when both features are enabled", () => {
+  const renderChecklist = () => renderToStaticMarkup(page("app/quote-check/page.tsx").default());
+  env.ENABLE_STRIPE_PAYMENTS = "true";
+  assert.doesNotMatch(renderChecklist(), /Use my answers|optional full report|\$15/);
+  env.ENABLE_TYPED_REPORTS = "true";
+  env.ENABLE_STRIPE_PAYMENTS = "false";
+  const free = renderChecklist();
+  assert.match(free, /Use my answers/);
+  assert.doesNotMatch(free, /optional full report|\$15/);
+  env.ENABLE_STRIPE_PAYMENTS = "true";
+  assert.match(renderChecklist(), /optional full report costs \$15 once/);
+  env.STRIPE_AUDIT_PRICE_CENTS = "1249";
+  const configured = renderChecklist();
+  assert.match(configured, /optional full report costs \$12\.49 once/);
+  assert.doesNotMatch(configured, /\$15|<input[^>]*\schecked|<form|<select/);
+  assert.match(renderToStaticMarkup(page("app/quote-check/audit/page.tsx").default()), /\$12\.49/);
+});
+
+test("inline review asks only for job and optional context without a second checklist", () => {
+  for (const job of ["", "ac-replacement", "furnace-replacement"]) {
+    const html = renderToStaticMarkup(createElement(auditForm(), {
+      review: { job, flags: without("labor_warranty_stated") },
+    }));
+    assert.match(html, /<select[^>]*required/);
+    assert.match(html, /See my free summary/);
+    assert.match(html, /Keep using the checklist/);
+    assert.doesNotMatch(html, /type="checkbox"|type="file"/);
+    assert.equal(html.includes("eight items"), job === "furnace-replacement");
+    assert.equal((html.match(/<input/g) || []).length, 2);
+  }
+});
+
+test("corrections reuse actual answers and never preselect furnace-only exclusions", () => {
+  const initial = { job: "furnace-replacement", zip: "85016", totalUsd: 9800, flags: without("labor_warranty_stated") };
+  const html = renderToStaticMarkup(createElement(auditForm(), { initial }));
+  assert.match(html, /value="furnace-replacement" selected/);
+  assert.match(html, /value="85016"/);
+  assert.match(html, /value="9800"/);
+  assert.equal((html.match(/type="checkbox"/g) || []).length, 8);
+  assert.equal((html.match(/ checked=""/g) || []).length, 7);
+  assert.match(html, /original report and any purchase stay with the original link/);
+});
+
+test("editing an unpaid typed report is gated and the offer uses the stored amount", () => {
+  const row = typedRow({ flags: without("labor_warranty_stated") }, PHOENIX);
+  assert.doesNotMatch(reportHtml(row), /Edit answers/);
+  env.ENABLE_TYPED_REPORTS = "true";
+  env.STRIPE_AUDIT_PRICE_CENTS = "2100";
+  const html = reportHtml({ ...row, checkout_amount: 1249 });
+  assert.match(html, /Edit answers/);
+  assert.match(html, /Unlock full report · \$12\.49/);
+  assert.doesNotMatch(html, /\$21/);
+  for (const state of [{ is_paid: true }, { stripe_session_id: "synthetic" }, { checkout_failed_intent: "synthetic" }]) {
+    assert.doesNotMatch(reportHtml({ ...row, ...state }), /Edit answers/);
+  }
+  const returned = renderToStaticMarkup(createElement(reportScreen(), { audit: { ...row, is_paid: false }, readOnly: true }));
+  assert.doesNotMatch(returned, /Edit answers|Unlock full report|Copy private report link/);
 });

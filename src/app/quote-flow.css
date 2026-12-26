@@ -1,0 +1,25 @@
+.quote-eyebrow { display: block; margin-bottom: 12px; color: #ffd080; font-size: 13px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.quote-checklist { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(345px, 1fr); align-items: start; gap: 24px; }
+.quote-checklist legend, .quote-panel h2 { font-size: 23px; letter-spacing: -.033em; line-height: 1.22; font-weight: 700; }
+.quote-item { display: flex; align-items: center; gap: 13px; min-height: 48px; border-top: 1px solid #e2e8eb; padding: 10px 0; font-size: 15px; cursor: pointer; }
+.quote-item:hover, .quote-item:focus-within { background: #f4f8f9; }
+.quote-item input { accent-color: #17546b; flex: none; height: 20px; width: 20px; margin: 0; cursor: pointer; }
+.quote-panel { --pad: 25px; position: sticky; top: 16px; padding: var(--pad); scroll-margin-block: 16px; }
+.quote-panel:has(form) { position: static; }
+.quote-score { background: #102c3d; color: white; margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) 20px; padding: 22px var(--pad); border-radius: 15px 15px 0 0; }
+.quote-score p { color: #d1e0e9; font-size: 14px; margin-top: 9px; }
+.quote-score progress { display: block; height: 9px; width: 100%; border: 0; overflow: hidden; border-radius: 8px; margin-top: 13px; background: #3e5b6c; accent-color: #ffb331; }
+.quote-score progress::-webkit-progress-bar { background: #3e5b6c; }
+.quote-score progress::-webkit-progress-value { background: #ffb331; }
+.quote-score progress::-moz-progress-bar { background: #ffb331; }
+.quote-editor { margin: auto; width: min(94%, 620px); max-height: 90dvh; border-radius: 16px; background: #f8f9f8; color: #132b3a; overscroll-behavior: contain; }
+.quote-editor::backdrop { background: #102c3da8; }
+@media (max-width: 830px) {
+  .quote-checklist { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .quote-panel { position: static; --pad: 18px; }
+  .quote-score { padding-block: 18px; }
+  .quote-checklist legend, .quote-panel h2 { font-size: 21px; }
+}
+@media print {
+  .quote-editor, .quote-editor::backdrop { display: none; }
+}
