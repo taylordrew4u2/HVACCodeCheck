@@ -25,6 +25,9 @@ const emergency = {
   answer: "If you suspect a gas leak or carbon monoxide exposure, or an alarm sounds, get everyone outside to fresh air immediately. Avoid switches, phones and flames near a possible gas leak. Call 911 from a safe distance. Stay out until emergency responders say you can return. Seek immediate medical care for possible carbon monoxide poisoning.",
 };
 
+// Only known catalog paths are valid. Serve the complete static 404 for every other path.
+export const dynamicParams = false;
+
 // Prerender every fault code at build time. The Cloudflare build serves prerendered pages from a read-only cache.
 export async function generateStaticParams() {
   return (await listAllFaultCodes()).map((c) => ({ brand: c.brand, codeSlug: c.code_slug }));

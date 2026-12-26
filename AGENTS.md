@@ -109,15 +109,16 @@ npm ci
    - **Fresh, empty database:** `supabase/schema.sql` (which includes all 10 checkout/RPC migrations at the end), then `supabase/seed.sql`.
    - **Existing pre-migration database:** do **not** re-run `schema.sql`. Apply only the missing files in `supabase/migrations/`, in filename order, one file per transaction, after rehearsing them on a disposable PostgreSQL copy with Supabase roles and a restore point. Follow the checklist in `tests/checkout.md` and stop on any conflict.
    - Application code that calls the new database functions (for example `lookup_private_audit` or `hvac_checkout_step`) must not be deployed before those definitions exist and PostgREST has reloaded its schema cache (`NOTIFY pgrst, 'reload schema';`).
-3. **Verification Gate 1 (60 fault codes and 20 city benchmarks):**
+3. **Verification Gate 1 (240 fault codes across 10 brands and 160 city benchmarks across all 50 states + DC):**
+   - Only after explicit approval for a live catalog write, use `npm run db:seed` with the project URL and distinct public and service keys, or enable `seed_catalog` on an approved live deployment from main. Verify the public rows afterward. Leave it off for normal deployments.
 ```bash
 curl -sS "${NEXT_PUBLIC_SUPABASE_URL}/rest/v1/fault_codes?select=id" \
   -H "apikey: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}" | jq 'length'
-# Expected output: 60
+# Expected output: 240
 
 curl -sS "${NEXT_PUBLIC_SUPABASE_URL}/rest/v1/city_cost_benchmarks?select=id" \
   -H "apikey: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}" | jq 'length'
-# Expected output: 20
+# Expected output: 160
 ```
 
 ### Phase 2: `.env.local` & Local Build Gate
@@ -139,7 +140,7 @@ npm run verify -- http://127.0.0.1:3000
 
 ### Phase 3: GitHub Repository, Backup Workflow & Cloud Deploy Secrets
 - The repository already exists (`origin`). **Do not run `gh repo create`.**
-- The twice-weekly catalog backup workflow (`supabase-keepalive-backup.yml`) uses ONLY public catalog read keys plus `CRON_SECRET`:
+- The twice-weekly catalog backup workflow (`.github/workflows/supabase-keepalive.yml`) uses ONLY public catalog read keys plus `CRON_SECRET`:
 ```bash
 gh secret set SUPABASE_URL --body "$NEXT_PUBLIC_SUPABASE_URL"
 gh secret set SUPABASE_ANON_KEY --body "$NEXT_PUBLIC_SUPABASE_ANON_KEY"
@@ -162,9 +163,9 @@ CONFIRMED_WORKERS_FREE=1 npm run deploy:cf
 4. Runs `tsc --noEmit`, `npm test`, `npm run build` and `npm run build:cf`.
 5. Copies the prerendered pages into the Worker's assets with `opennextjs-cloudflare populateCache remote`.
 6. Seals the bundle with `scripts/release_env.mjs seal` (Section 3): private settings are removed from `next-env.mjs` and the deploy stops if any secret or pin appears anywhere in `.open-next`.
-7. Runs `wrangler deploy --dry-run`, then `wrangler deploy` with only the approved runtime secrets.
+7. Runs `wrangler deploy --dry-run`. Only an explicitly approved `SEED_CATALOG=true` run then updates and verifies the two public tables. Runs `wrangler deploy` with only the approved runtime secrets.
 8. Binds `hvaccodecheck.com` and `www.hvaccodecheck.com` as Custom Domains from `wrangler.jsonc` (Universal SSL).
-9. Runs `scripts/verify_deployment.sh https://hvaccodecheck.com` (11 core checks + live Phase 2 checks for every enabled monetization pillar).
+9. Runs `scripts/verify_deployment.sh https://hvaccodecheck.com` (12 core checks + live Phase 2 checks for every enabled monetization pillar).
 
 Pushing to GitHub does not deploy.
 
@@ -202,7 +203,7 @@ CONFIRMED_FLY_FREE=1 ./scripts/deploy_fly_free.sh hvaccodecheck hvaccodecheck
 ```bash
 npm run verify -- https://hvaccodecheck.com
 ```
-Do **not** report completion until all 11 core checks (plus active Phase 2 checks `typedReports`, `stripeWebhook`, `stripeCheckout`) print `[PASS]`.
+Do **not** report completion until all 12 core checks (plus active Phase 2 checks `typedReports`, `stripeWebhook`, `stripeCheckout`) print `[PASS]`.
 
 ---
 

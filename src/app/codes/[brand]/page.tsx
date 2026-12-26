@@ -6,6 +6,9 @@ import { listAllFaultCodes, listFaultCodesByBrand } from "@/lib/supabase";
 
 interface Props { params: Promise<{ brand: string }> }
 
+// Only known catalog paths are valid. Serve the complete static 404 for every other path.
+export const dynamicParams = false;
+
 // Prerender every brand at build time. The Cloudflare build serves prerendered pages from a read-only cache.
 export async function generateStaticParams() {
   const codes = await listAllFaultCodes();

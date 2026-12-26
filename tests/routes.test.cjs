@@ -911,3 +911,43 @@ test("a malformed source link cannot turn unverified content into a cited diagno
   assert.match(html, /Meaning unconfirmed/);
   assert.doesNotMatch(html, /javascript:alert/);
 });
+
+test("root layout declares static SERP icons, OpenGraph card, and gates global Scope Report links", () => {
+  const { existsSync, statSync } = require("node:fs");
+  for (const asset of ["public/favicon.ico", "public/icon.svg", "public/apple-touch-icon.png", "public/og-card.png"]) {
+    assert.ok(existsSync(asset) && statSync(asset).size > 200, `missing or empty ${asset}`);
+  }
+  const layoutMod = page("app/layout.tsx");
+  assert.equal(layoutMod.metadata.openGraph.images[0].url, "/og-card.png");
+  assert.equal(layoutMod.metadata.twitter.card, "summary_large_image");
+  assert.deepEqual(
+    layoutMod.metadata.icons.icon.map(i => i.url),
+    ["/favicon.ico", "/icon.svg"]
+  );
+  assert.equal(layoutMod.metadata.icons.apple[0].url, "/apple-touch-icon.png");
+
+  const offHtml = renderToStaticMarkup(layoutMod.default({ children: null }));
+  assert.doesNotMatch(offHtml, /href="\/quote-check\/audit"/);
+
+  env.ENABLE_TYPED_REPORTS = "true";
+  const onHtml = renderToStaticMarkup(page("app/layout.tsx").default({ children: null }));
+  const header = /<header[^>]*>(.*?)<\/header>/s.exec(onHtml)?.[1] ?? "";
+  const footer = /<footer[^>]*>(.*?)<\/footer>/s.exec(onHtml)?.[1] ?? "";
+  assert.match(header, /href="\/quote-check\/audit"[^>]*>Scope Report<\/a>/);
+  assert.match(footer, /href="\/quote-check\/audit"[^>]*>Quote Scope Report<\/a>/);
+});
+
+test("custom 404 page embeds code search, all 10 brand links, and gates the Scope Report CTA", async () => {
+  const offHtml = renderToStaticMarkup(await page("app/not-found.tsx").default());
+  assert.match(offHtml, /Page or Fault Code Not Found/);
+  assert.match(offHtml, /Search all 240 HVAC fault codes/);
+  for (const brand of new Set(seed.fault_codes.map(c => c.brand))) {
+    assert.match(offHtml, new RegExp(`href="/codes/${brand}"`));
+  }
+  assert.doesNotMatch(offHtml, /href="\/quote-check\/audit"/);
+  assert.doesNotMatch(offHtml, /type="file"|\bupload\b|\bAI[- ]/i);
+
+  env.ENABLE_TYPED_REPORTS = "true";
+  const onHtml = renderToStaticMarkup(await page("app/not-found.tsx").default());
+  assert.match(onHtml, /href="\/quote-check\/audit"/);
+});

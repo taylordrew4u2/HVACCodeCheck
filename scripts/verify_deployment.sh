@@ -10,7 +10,7 @@ import * as nodeUtil from 'node:util'
 const base = new URL(process.argv[2]).origin
 const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)
 const canonical = local ? 'https://hvaccodecheck.com' : base
-const headers = { 'User-Agent': 'HVACCodeCheck-Verify/1.3 (+https://hvaccodecheck.com)' }
+const headers = { 'User-Agent': 'HVACCodeCheck-Verify/1.4 (+https://hvaccodecheck.com)' }
 const pages = new Map()
 const pageHeaders = new Map()
 const catalog = JSON.parse(readFileSync('src/lib/seed-fallback.json', 'utf8'))
@@ -94,9 +94,30 @@ const checks = {
   async homepage() {
     const html = await get('/')
     assert.match(html, /HVACCodeCheck/)
+    assert.match(html, /favicon\.ico/, '/ missing favicon.ico link')
+    assert.match(html, /og-card\.png/, '/ missing og-card.png OpenGraph image')
     const h = pageHeaders.get('/')
     assert.equal(h.get('x-content-type-options'), 'nosniff', '/ missing X-Content-Type-Options: nosniff')
     assert.equal(h.get('x-frame-options'), 'DENY', '/ missing X-Frame-Options: DENY')
+  },
+  async brandAssetsAnd404() {
+    for (const [asset, expectedType] of [
+      ['/favicon.ico', /icon/i],
+      ['/icon.svg', /image\/svg\+xml/i],
+      ['/apple-touch-icon.png', /image\/png/i],
+      ['/og-card.png', /image\/png/i],
+    ]) {
+      const res = await fetch(base + asset, { headers, redirect: 'manual', signal: AbortSignal.timeout(20000) })
+      assert.equal(res.status, 200, asset + ' returned ' + res.status)
+      assert.match(res.headers.get('content-type') || '', expectedType, asset + ' unexpected content-type')
+      const bytes = await res.arrayBuffer()
+      assert(bytes.byteLength > 200, asset + ' unexpectedly empty')
+    }
+    const miss = await fetch(base + '/codes/unlisted-oem-404-check', { headers, redirect: 'manual', signal: AbortSignal.timeout(20000) })
+    assert.equal(miss.status, 404, 'Unknown route returned ' + miss.status + ' instead of 404')
+    const missHtml = await miss.text()
+    assert.match(missHtml, /Page or Fault Code Not Found/i, 'Custom 404 heading missing')
+    assert.match(missHtml, /href="\/codes\/carrier"/, 'Custom 404 brand recovery links missing')
   },
   async directories() {
     const codesMain = await quoteContent('/codes')
@@ -180,6 +201,8 @@ if (expectTypedReports) {
     assert.match(auditMain, /<form\b/i, '/quote-check/audit missing form')
     const checkHtml = await get('/quote-check')
     assert.match(checkHtml, /href="\/quote-check\/audit"/, '/quote-check missing typed report CTA')
+    const homeHeader = (await get('/')).match(/<header\b[^>]*>(.*?)<\/header>/is)?.[1] || ''
+    assert.match(homeHeader, /href="\/quote-check\/audit"/, 'Global header missing Scope Report link when ENABLE_TYPED_REPORTS=true')
   }
 }
 

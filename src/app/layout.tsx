@@ -11,14 +11,35 @@ export const metadata: Metadata = {
   description:
     "Look up 240 HVAC codes and indicator patterns across 10 brands. Compare written quotes with planning examples for all 50 states and DC.",
   alternates: { canonical: "/" },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
   openGraph: {
     siteName: "HVACCodeCheck",
     type: "website",
     locale: "en_US",
+    images: [
+      {
+        url: "/og-card.png",
+        width: 1200,
+        height: 630,
+        alt: "HVACCodeCheck — Furnace, AC & Mini-Split Error Code Lookup + Quote Checklist",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: ["/og-card.png"],
   },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const typedReportsEnabled = process.env.ENABLE_TYPED_REPORTS === "true";
+
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col">
@@ -30,6 +51,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <nav className="flex flex-wrap items-center gap-4 text-sm font-medium text-slate-700 sm:gap-5">
               <Link href="/codes" className="hover:text-slate-950">Error Codes</Link>
               <Link href="/costs" className="hover:text-slate-950">Regional Costs</Link>
+              {typedReportsEnabled && (
+                <Link href="/quote-check/audit" className="hover:text-slate-950">Scope Report</Link>
+              )}
               <Link href="/quote-check" className="rounded-lg bg-slate-900 px-3.5 py-1.5 text-white hover:bg-slate-800">
                 Quote Checklist
               </Link>
@@ -42,6 +66,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div className="flex flex-wrap items-center gap-4 font-semibold text-slate-700">
               <Link href="/codes" className="hover:underline">Error Code Directory</Link>
               <Link href="/costs" className="hover:underline">Regional Cost Benchmarks</Link>
+              {typedReportsEnabled && (
+                <Link href="/quote-check/audit" className="hover:underline">Quote Scope Report</Link>
+              )}
               <Link href="/privacy" className="hover:underline">Privacy Policy</Link>
               <Link href="/terms" className="hover:underline">Terms &amp; Safety Disclaimer</Link>
               <a href="/sitemap.xml" className="hover:underline">XML Sitemap</a>

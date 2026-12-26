@@ -7,6 +7,9 @@ import { getCityBenchmark, listAllCityBenchmarks } from "@/lib/supabase";
 
 interface Props { params: Promise<{ service: string; state: string; city: string }> }
 
+// Only known catalog paths are valid. Serve the complete static 404 for every other path.
+export const dynamicParams = false;
+
 // Prerender every city benchmark at build time. The Cloudflare build serves prerendered pages from a read-only cache.
 export async function generateStaticParams() {
   return (await listAllCityBenchmarks()).map((row) => ({ service: row.service_type, state: row.state_slug, city: row.city_slug }));

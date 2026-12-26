@@ -5,6 +5,8 @@ import Link from "next/link";
 import { BRAND_CATALOG, brandShortLabel, equipmentLabel, severityBadgeMeta } from "@/lib/format";
 import type { FaultCode } from "@/lib/types";
 
+type SearchCode = Pick<FaultCode, "id" | "brand" | "board_family" | "equipment_type" | "code_display" | "code_slug" | "meaning" | "severity">;
+
 const EQUIPMENT_OPTIONS: { value: string; label: string }[] = [
   { value: "all", label: "All equipment" },
   { value: "furnace", label: "Furnace" },
@@ -13,8 +15,8 @@ const EQUIPMENT_OPTIONS: { value: string; label: string }[] = [
   { value: "mini_split", label: "Mini-split" },
 ];
 
-function balancedFeatured(codes: FaultCode[], perBrand = 2): FaultCode[] {
-  const picked: FaultCode[] = [];
+function balancedFeatured(codes: SearchCode[], perBrand = 2): SearchCode[] {
+  const picked: SearchCode[] = [];
   for (const b of BRAND_CATALOG) {
     const matches = codes.filter((c) => c.brand === b.slug).slice(0, perBrand);
     picked.push(...matches);
@@ -26,7 +28,7 @@ export function CodeSearch({
   codes,
   defaultShowAll = false,
 }: {
-  codes: FaultCode[];
+  codes: SearchCode[];
   defaultShowAll?: boolean;
 }) {
   const searchId = useId();

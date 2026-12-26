@@ -1,29 +1,42 @@
 # HVACCodeCheck
 
-## Local verification
+HVACCodeCheck helps homeowners identify display codes and compare written replacement quotes. The public catalog covers 240 entries across 10 brands. Of these, 217 cite a manufacturer's reference and 23 explain how to identify a model when the meaning is unconfirmed. The 160 planning examples cover 101 markets across 50 states and Washington, DC. They use broad ZIP prefixes and illustrative figures. The sitemap includes 414 public URLs and excludes private reports.
 
-Use Node 22.13 or a newer compatible Node release. Install the locked dependencies in the project directory. Copy .env.example to .env.local and fill it in. Keep .env.local and .dev.vars private. Set NEXT_PUBLIC_SITE_URL=https://hvaccodecheck.com, NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY before building for production. The catalog can fall back to bundled JSON, so check database health separately. Build-time public variables are included in the generated app.
+## Check a local build
+
+Use Node 22.19 or a compatible newer version for the full build, including Wrangler. From a clean checkout, run these commands without production secrets.
 
 ```sh
 npm ci
-npx tsc --noEmit
+npm run typecheck
 npm test
 npm run build
 npm run build:cf
+npx opennextjs-cloudflare populateCache remote
 npx wrangler deploy --dry-run --minify
 npm run start -- -H 127.0.0.1 -p 3000
 ```
 
-`npm test` runs offline against synthetic fixtures. It needs no credentials, database or network.
+Tests use synthetic fixtures and need no network or credentials. The public catalog can use the bundled JSON offline. The database health check requires a connection. For that check, use a private `.env.local` based on `.env.example` and supply only the public URL and public key. For production builds set `NEXT_PUBLIC_SITE_URL=https://hvaccodecheck.com`, `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Anyone can read build-time public variables. Keep private values out of them and keep `.env.local` and `.dev.vars` private.
 
-In a second terminal run `npm run verify -- http://127.0.0.1:3000`. This checks the production sitemap origin and simulates the www request locally. Repeat against https://hvaccodecheck.com after publication. Only the live check verifies public routing.
+In a second terminal, run `npm run verify -- http://127.0.0.1:3000`. It checks the public sitemap, canonical links, icons, social preview, 404 search, checklist controls and a simulated www redirect. Only the live check against `https://hvaccodecheck.com` verifies public routing.
 
-## Free deployment safeguards
+## Publish on the existing free plans
 
-The deploy script uses the named Wrangler profile `hvaccodecheck`. Create it once on a new workstation with `npx wrangler auth create hvaccodecheck --scopes user:read account:read workers_scripts:write workers_routes:write zone:read`. Verify the target account and its Workers plan in the dashboard before running `CONFIRMED_WORKERS_FREE=1 npm run deploy:cf`. The command needs a clean git checkout. It type-checks, runs the tests, rebuilds, copies the prerendered pages into the Worker's assets, removes private settings from the Worker bundle, dry-runs, deploys and checks both live hostnames.
+Follow the live approval and clean checkout rules in [AGENTS.md](AGENTS.md). Verify Workers Free separately from the domain plan. Keep Supabase Free and the read-only OpenNext static asset cache. No R2 or Durable Objects are configured. Never enable billing, paid add-ons or trials to resolve a quota error.
 
-Confirm Workers Free separately from the zone plan. Use the existing Supabase Free project. Never enable trials, paid plans or billing to handle quota errors. Keep the OpenNext static asset cache read-only. Catalog pages are prerendered at build time, so redeploy after changing catalog rows. No R2 or Durable Objects are configured.
+Pushing to main does not publish. Pull requests run a dry build. The Cloudflare workflow deploys only on a manual dispatch from main with `deploy_live=true`. Keep `seed_catalog=false` for a routine release and use the existing feature flags. The workflow uses `CLOUDFLARE_API_TOKEN`. An authorized local deployment uses the named Wrangler profile `hvaccodecheck` and `CONFIRMED_WORKERS_FREE=1 npm run deploy:cf`. The deploy script validates configuration, builds, copies prerendered pages, removes private settings from the bundle, checks for leaked secrets, runs a dry run, deploys and verifies both hostnames. Never publish an unsealed bundle. The Fly.io deployment is disabled.
 
-The Cloudflare workflow is a manual dry run. Pushes do not deploy. The backup workflow needs ENABLE_HVAC_BACKUP=true and the repository secrets SUPABASE_URL, SUPABASE_ANON_KEY and CRON_SECRET. It stores only the public tables for 30 days. Keep Actions spending disabled and check the remaining free allowance before enabling it. The Fly workflow is disabled.
+## Public catalog changes
 
-The current release uses a nine-item browser checklist. Quote uploads, Stripe checkout and report creation remain inactive. Only the Supabase public URL, public key and CRON_SECRET are passed to Wrangler by the release script. OpenNext copies every .env.local value into the Worker bundle at build time, so the script removes everything except the public settings before the upload and stops if a private value is still found. Do not run `wrangler deploy` by hand on a build the script has not sealed. The full upload feature needs a separate privacy and provider review before enabling it. Never send personal estimates to unpaid Gemini.
+Obtain separate approval before any live database write. Save both public tables before applying a catalog change. The approved manual deployment can set `seed_catalog=true` to publish `src/lib/seed-fallback.json` after build validation and before deployment. The local alternative, `npm run db:seed`, requires the Supabase URL, distinct public and service keys, and a subsequent rebuild and deploy. These upserts run in batches and can partially complete. Compare both public tables with the reviewed snapshot before retrying. Keep `supabase/seed.sql` in sync.
+
+When `ENABLE_HVAC_BACKUP=true`, the twice-weekly [backup workflow](.github/workflows/supabase-keepalive.yml) uses `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `CRON_SECRET`. It saves only the public catalog for 30 days. Its health request also asks the service to remove temporary uploads older than 24 hours.
+
+## Reports and payments
+
+- The nine-item browser checklist works independently of the report and payment switches.
+- Quote uploads stay off. Keep personal estimates out of unpaid Gemini. Review privacy and provider terms before considering uploads.
+- Typed reports use `ENABLE_TYPED_REPORTS=true` and a server-side service key. Free summaries work independently of Stripe.
+- Paid unlocks require separate authorization, `ENABLE_STRIPE_PAYMENTS=true`, the expected direct account and mode, and separate webhook and API pins. Follow the enrollment and test sequence in [AGENTS.md](AGENTS.md). Stripe charges transaction fees on live sales.
+- The release probes check that unsigned webhook requests and invalid checkout requests are rejected correctly. Validate the paid unlock separately using Stripe test mode and an isolated database.
