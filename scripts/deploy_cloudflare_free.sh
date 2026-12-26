@@ -34,5 +34,9 @@ if [[ -z "${CLOUDFLARE_API_TOKEN:-}" ]]; then
   wrangler_auth=(--profile hvaccodecheck)
 fi
 node_modules/.bin/wrangler deploy "${wrangler_auth[@]}" --dry-run --minify
+# Seed only after the release has passed all build and bundle checks.
+if [[ "${SEED_CATALOG:-}" == "true" ]]; then
+  node scripts/seed_supabase.mjs
+fi
 node_modules/.bin/wrangler deploy "${wrangler_auth[@]}" --minify --secrets-file "$tmp/runtime.json"
 bash scripts/verify_deployment.sh https://hvaccodecheck.com

@@ -17,8 +17,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const normalized = brand.toLowerCase();
   const brandTitle = brandShortLabel(normalized);
   return {
-    title: `${brandTitle} Furnace & AC Error Codes — LED Blink & Fault Chart`,
-    description: `Complete diagnostic lookup for ${brandTitle} furnace, air conditioner, and heat pump control board error codes, safe first checks, and part cost ranges.`,
+    title: `${brandTitle} HVAC Error Codes and Indicator Patterns`,
+    description: `Look up ${brandTitle} HVAC display codes and light patterns, check model references and find out what information to share with a technician.`,
     alternates: { canonical: `/codes/${normalized}` },
   };
 }
@@ -56,7 +56,7 @@ export default async function BrandCodesPage({ params }: Props) {
         </nav>
         <h1 className="mt-2 text-3xl font-extrabold text-slate-950">{fullTitle} HVAC Error Codes &amp; Blink Patterns</h1>
         <p className="mt-2 text-slate-600">
-          Select your {brandTitle} status LED flash count or display code below for safety severity, safe homeowner checks, and common failing components.
+          Choose the {brandTitle} display or light pattern you saw. Check the model before using a meaning. Different controllers can use the same code.
         </p>
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -72,13 +72,13 @@ export default async function BrandCodesPage({ params }: Props) {
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-lg font-extrabold text-slate-950">{brandTitle} {c.code_display}</span>
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${sev.pillCls}`}>
-                    {sev.shortLabel}
+                    {c.board_family ? c.severity === "diy_safe" ? "Operating status" : sev.shortLabel : "Model match needed"}
                   </span>
                 </div>
                 <p className="mt-2 text-sm font-medium text-slate-700">{c.meaning}</p>
               </div>
               <p className="mt-3 text-xs text-slate-500">
-                Board family: {c.board_family || "Standard Integrated Control"} &bull; {equipmentLabel(c.equipment_type)}
+                {c.board_family || "Model match needed"} &bull; {equipmentLabel(c.equipment_type)}
               </p>
             </Link>
           );

@@ -10,6 +10,11 @@ on:
         required: false
         default: false
         type: boolean
+      seed_catalog:
+        description: "Upsert full catalog (240 fault codes + 160 city benchmarks) into Supabase after build validation"
+        required: false
+        default: false
+        type: boolean
       enable_typed_reports:
         description: "Typed quote scope reports (auto uses ENABLE_TYPED_REPORTS repo variable/secret)"
         required: false
@@ -65,13 +70,14 @@ jobs:
           node-version: "22"
           cache: "npm"
       - run: npm ci
-      - name: Prepare private .env.local and deploy sealed Cloudflare Worker
+      - name: Prepare private .env.local, optionally seed catalog, and deploy sealed Cloudflare Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SEED_CATALOG: ${{ inputs.seed_catalog }}
           INPUT_TYPED_REPORTS: ${{ inputs.enable_typed_reports }}
           CFG_TYPED_REPORTS: ${{ vars.ENABLE_TYPED_REPORTS || secrets.ENABLE_TYPED_REPORTS }}
           INPUT_STRIPE_PAYMENTS: ${{ inputs.enable_stripe_payments }}

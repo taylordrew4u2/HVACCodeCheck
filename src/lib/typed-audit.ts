@@ -110,10 +110,10 @@ const usd = (dollars: number) => "$" + dollars.toLocaleString("en-US");
 
 // States where the typed total sits against the site's own range. It never calls a price fair or unfair.
 function priceContext({ job, totalUsd, zip }: TypedQuote, range: LocalRange | null): string {
-  if (!zip) return "You did not type a ZIP code, so no local price benchmark is shown.";
+  if (!zip) return "You did not type a ZIP code, so there is no planning example to compare.";
   if (!range) return `This site has no price benchmark for ${JOB_TYPES[job]} in the ${zip} area. Compare this quote with other written quotes for the same scope.`;
-  const benchmark = `The benchmark on this site for ${JOB_TYPES[job]} near ${range.places} is ${usd(range.low)} to ${usd(range.high)} for a standard change-out.`;
-  const limits = "The benchmark leaves out major ductwork and electrical panel work. It does not say whether this quote is right for your home.";
+  const benchmark = `The illustrative planning range for ${JOB_TYPES[job]} near ${range.places} is ${usd(range.low)} to ${usd(range.high)} for a standard replacement.`;
+  const limits = "We matched only the first three ZIP digits and job type. The example may be far from home and does not reflect verified local prices. It excludes major ductwork and electrical panel upgrades. Compare written bids for the same work.";
   if (totalUsd === null) return `${benchmark} You did not type a total, so there is nothing to compare. ${limits}`;
   const where = totalUsd < range.low ? "below" : totalUsd > range.high ? "above" : "inside";
   return `You typed a total of ${usd(totalUsd)}. ${benchmark} Your total is ${where} that range. ${limits}`;

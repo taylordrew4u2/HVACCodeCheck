@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+cd "$(dirname "$0")/.."
 node --input-type=module - "${1:-https://hvaccodecheck.com}" <<'JS'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
@@ -9,9 +10,17 @@ import * as nodeUtil from 'node:util'
 const base = new URL(process.argv[2]).origin
 const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)
 const canonical = local ? 'https://hvaccodecheck.com' : base
-const headers = { 'User-Agent': 'HVACCodeCheck-Verify/1.2 (+https://hvaccodecheck.com)' }
+const headers = { 'User-Agent': 'HVACCodeCheck-Verify/1.3 (+https://hvaccodecheck.com)' }
 const pages = new Map()
 const pageHeaders = new Map()
+const catalog = JSON.parse(readFileSync('src/lib/seed-fallback.json', 'utf8'))
+const brands = new Set(catalog.fault_codes.map(code => code.brand))
+const expectedPaths = new Set([
+  '/', '/codes', '/costs', '/quote-check',
+  ...Array.from(brands, brand => '/codes/' + brand),
+  ...catalog.fault_codes.map(c => '/codes/' + c.brand + '/' + c.code_slug),
+  ...catalog.city_cost_benchmarks.map(c => '/costs/' + c.service_type + '/' + c.state_slug + '/' + c.city_slug),
+])
 
 function readLocalFlags() {
   if (!existsSync('.env.local')) return {}
@@ -37,6 +46,17 @@ const expectStripeWebhook = expectStripeSales || [
   'STRIPE_WEBHOOK_PIN',
 ].some(k => (cfg[k] ?? '').trim() !== '')
 
+async function mapLimit(items, limit, worker) {
+  let nextIndex = 0
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (nextIndex < items.length) {
+      const idx = nextIndex++
+      await worker(items[idx], idx)
+    }
+  })
+  await Promise.all(runners)
+}
+
 async function get(path) {
   if (pages.has(path)) return pages.get(path)
   const response = await fetch(base + path, { headers, redirect: 'manual', signal: AbortSignal.timeout(20000) })
@@ -48,11 +68,15 @@ async function get(path) {
 }
 async function sitemapPaths() {
   const xml = await get('/sitemap.xml')
-  const urls = [...xml.matchAll(/<url>\s*<loc>([^<]+)<\/loc>/g)].map(m => new URL(m[1]))
-  assert(urls.every(url => url.origin === canonical), 'Unexpected sitemap origin')
+  const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => new URL(m[1]))
+  assert.equal(urls.length, (xml.match(/<url\b/g) || []).length, 'Missing sitemap locations')
+  assert(urls.every(url => url.href === canonical + url.pathname && expectedPaths.has(url.pathname)), 'Unexpected sitemap URL')
   // Fetch paths against the test server, even though local sitemaps use the public origin.
   const paths = [...new Set(urls.map(url => url.pathname))]
-  assert(paths.length >= 80, 'Expected at least 80 unique sitemap paths')
+  assert.equal(paths.length, urls.length, 'Duplicate sitemap URL')
+  assert.equal(brands.size, 10, 'Unexpected brand count')
+  assert.equal(expectedPaths.size, 4 + brands.size + catalog.fault_codes.length + catalog.city_cost_benchmarks.length, 'Duplicate catalog URL')
+  assert.equal(paths.length, expectedPaths.size, 'Sitemap does not include every public catalog page')
   return paths
 }
 async function quoteContent(path) {
@@ -98,7 +122,15 @@ const checks = {
   },
   async sitemap() {
     const paths = await sitemapPaths()
-    assert(paths.includes('/codes') && paths.includes('/costs'), 'Sitemap missing /codes or /costs')
+    await mapLimit(paths, 8, async path => {
+      const html = await get(path)
+      const links = html.match(/<link\b[^>]*\brel="canonical"[^>]*>/gi) || []
+      assert.equal(links.length, 1, path + ' expected one canonical link')
+      const href = links[0].match(/\bhref="([^"]+)"/i)?.[1]
+      assert(href && new URL(href).href === canonical + path, path + ' wrong canonical link')
+      assert.match(html, /<main\b/i, path + ' missing main content')
+    })
+    console.log('Verified all ' + paths.length + ' sitemap URLs and canonical links.')
   },
   async legal() { for (const path of ['/privacy','/terms']) await get(path) },
   async redirect() {
@@ -119,8 +151,8 @@ const checks = {
   },
   async checklists() {
     const cities = (await sitemapPaths()).filter(path => /^\/costs\/[^/]+\/[^/]+\/[^/]+$/.test(path))
-    assert(cities.length >= 20, 'Expected at least 20 city cost pages')
-    for (const path of ['/', '/quote-check', ...cities]) {
+    assert(cities.length >= 160, 'Expected at least 160 city cost pages, got ' + cities.length)
+    await mapLimit(['/', '/quote-check', ...cities], 8, async (path) => {
       const main = await quoteContent(path)
       const boxes = main.match(/<input\b[^>]*\stype\s*=\s*["']?checkbox\b/gi) || []
       assert.equal(boxes.length, 9, path + ' expected nine checklist items')
@@ -129,15 +161,15 @@ const checks = {
       assert.match(main, /<button\b[^>]*\sdisabled\b[^>]*>Print checklist<\/button>/i, path + ' print must start disabled')
       assert(main.includes('Check at least one item to print.'), path + ' missing print instructions')
       assert.doesNotMatch(await get(path), /<article\b[^>]*\bquote-print-sheet\b/i, path + ' has an empty printable sheet')
-    }
+    })
   },
   async faultChecklists() {
     const codes = (await sitemapPaths()).filter(path => /^\/codes\/[^/]+\/[^/]+$/.test(path))
-    assert(codes.length >= 60, 'Expected at least 60 fault detail pages')
-    for (const path of codes) {
+    assert(codes.length >= 240, 'Expected at least 240 fault detail pages, got ' + codes.length)
+    await mapLimit(codes, 8, async (path) => {
       const main = await quoteContent(path)
       assert.match(main, /<a\b[^>]*\shref="\/quote-check"[^>]*>[^<]*checklist/i, path + ' missing checklist link')
-    }
+    })
   }
 }
 

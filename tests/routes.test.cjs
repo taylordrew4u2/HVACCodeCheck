@@ -309,19 +309,21 @@ test("jsonLd cannot close its script tag", () => {
 test("every catalog brand is prerendered", async () => {
   assert.deepEqual(
     await page("app/codes/[brand]/page.tsx").generateStaticParams(),
-    ["carrier", "trane", "goodman", "lennox", "rheem", "york"].map(brand => ({ brand })),
+    ["carrier", "trane", "goodman", "lennox", "rheem", "york", "mitsubishi", "daikin", "fujitsu", "bosch"].map(brand => ({ brand })),
   );
 });
 
 test("every fault code is prerendered", async () => {
   const params = await page(FAULT_PAGE).generateStaticParams();
-  assert.equal(params.length, 60);
+  assert.equal(params.length, seed.fault_codes.length);
+  assert.ok(params.length >= 240);
   assert.deepEqual(params.filter(p => p.brand === "trane" && p.codeSlug === "err-126"), [{ brand: "trane", codeSlug: "err-126" }]);
 });
 
 test("every city benchmark is prerendered", async () => {
   const params = await page(CITY_PAGE).generateStaticParams();
-  assert.equal(params.length, 20);
+  assert.equal(params.length, seed.city_cost_benchmarks.length);
+  assert.ok(params.length >= 160);
   assert.deepEqual(
     params.filter(p => p.city === "phoenix" && p.service === "ac-replacement"),
     [{ service: "ac-replacement", state: "arizona", city: "phoenix" }],
@@ -342,7 +344,7 @@ test("homepage deduplicates city headings and showcases all six manufacturers in
   const h3s = [...html.matchAll(/<h3[^>]*>(.*?)<\/h3>/g)].map(m => m[1]);
   assert.equal(new Set(h3s).size, h3s.length, "duplicate h3 headings on homepage: " + JSON.stringify(h3s));
   assert.doesNotMatch(html, /type="checkbox"|type="file"/, "CodeSearch must add zero checkboxes or file inputs");
-  for (const brand of ["carrier", "trane", "goodman", "lennox", "rheem", "york"]) {
+  for (const brand of ["carrier", "trane", "goodman", "lennox", "rheem", "york", "mitsubishi", "daikin", "fujitsu", "bosch"]) {
     assert.match(html, new RegExp(`href="/codes/${brand}/`), `missing featured code for ${brand}`);
   }
 });
@@ -350,12 +352,12 @@ test("homepage deduplicates city headings and showcases all six manufacturers in
 test("/codes and /costs directory pages render cleanly without upload or AI claims", async () => {
   const codesHtml = renderToStaticMarkup(await page("app/codes/page.tsx").default());
   assert.equal(structuredData(codesHtml)["@type"], "CollectionPage");
-  assert.equal((codesHtml.match(/href="\/codes\/[^/"]+\/[^/"]+"/g) || []).length, 60);
+  assert.equal((codesHtml.match(/href="\/codes\/[^/"]+\/[^/"]+"/g) || []).length, seed.fault_codes.length);
   assert.doesNotMatch(codesHtml, /\/quote-check\/audit/);
 
   const costsHtml = renderToStaticMarkup(await page("app/costs/page.tsx").default());
   assert.equal(structuredData(costsHtml)["@type"], "CollectionPage");
-  assert.equal((costsHtml.match(/href="\/costs\/[^/"]+\/[^/"]+\/[^/"]+"/g) || []).length, 20);
+  assert.equal((costsHtml.match(/href="\/costs\/[^/"]+\/[^/"]+\/[^/"]+"/g) || []).length, seed.city_cost_benchmarks.length);
 });
 
 test("typed report entry links appear on /quote-check and fault pages only when ENABLE_TYPED_REPORTS is true", async () => {
@@ -404,7 +406,7 @@ test("catalog falls back to the bundled data when the Supabase URL is malformed"
     "./seed-fallback.json": require("../src/lib/seed-fallback.json"),
   });
   assert.equal(lib.getSupabasePublic(), null);
-  assert.equal((await lib.listAllFaultCodes()).length, 60);
+  assert.equal((await lib.listAllFaultCodes()).length, seed.fault_codes.length);
 });
 
 test("the checklist shows its nine items from one shared list", () => {
@@ -479,7 +481,8 @@ test("the local price range needs both the ZIP area and the job type to match", 
   assert.deepEqual(localRange(rows, "85251", "heat-pump-install"), { places: "Chandler, AZ", low: 7900, high: 14900 });
   assert.equal(localRange(rows, "85251", "furnace-replacement"), null);
   assert.equal(localRange(rows, "85251", "ac-and-furnace"), null);
-  assert.equal(localRange(rows, "10001", "ac-replacement"), null);
+  assert.deepEqual(localRange(rows, "10001", "ac-replacement"), { places: "New York City, NY", low: 8600, high: 16800 });
+  assert.equal(localRange(rows, "09001", "ac-replacement"), null);
   assert.equal(localRange(rows, null, "ac-replacement"), null);
 });
 
@@ -788,8 +791,8 @@ test("an uploaded-quote report keeps its existing wording", () => {
 
 test("the sitemap includes /codes and /costs and excludes private report pages", async () => {
   const urls = (await page("app/sitemap.ts").default()).map(entry => entry.url);
-  assert.ok(urls.length >= 80);
-  assert.ok(urls.length <= 90);
+  assert.equal(urls.length, 4 + 10 + seed.fault_codes.length + seed.city_cost_benchmarks.length);
+  assert.ok(urls.length >= 410);
   assert.ok(urls.includes("https://hvaccodecheck.com/codes"));
   assert.ok(urls.includes("https://hvaccodecheck.com/costs"));
   for (const url of urls) assert.doesNotMatch(url, /\/quote-check\/|\/api\//);
@@ -852,4 +855,59 @@ test("printing is available on both report views and only the private report off
     assert.match(html, /print:hidden/);
     assert.equal(html.includes("Copy private report link"), allowBookmark);
   }
+});
+
+test("catalog covers all 10 HVAC brands, all 50 states plus DC, 900+ ZIP prefixes, and matches supabase/seed.sql", () => {
+  const brands = new Set(seed.fault_codes.map(c => c.brand));
+  assert.equal(brands.size, 10);
+  const codeKeys = new Set(seed.fault_codes.map(c => `${c.brand}/${c.code_slug}`));
+  assert.equal(codeKeys.size, seed.fault_codes.length, "unique (brand, code_slug) across catalog");
+
+  const states = new Set(seed.city_cost_benchmarks.map(c => c.state_display));
+  assert.equal(states.size, 51, "all 50 US states plus DC covered");
+  const zips = new Set(seed.city_cost_benchmarks.flatMap(c => c.zip_prefixes));
+  assert.ok(zips.size >= 900, `expected >= 900 3-digit US ZIP prefixes, got ${zips.size}`);
+
+  const sql = readFileSync("supabase/seed.sql", "utf8");
+  for (const sample of ["'mitsubishi'", "'daikin'", "'fujitsu'", "'bosch'", "'new-york-city'", "'los-angeles'", "'anchorage'", "'honolulu'"]) {
+    assert.ok(sql.includes(sample), `supabase/seed.sql missing ${sample}`);
+  }
+});
+
+test("every code page pairs a model with a source or explicitly leaves the meaning unconfirmed", async () => {
+  const detail = page(FAULT_PAGE);
+  let verified = 0;
+  for (const row of seed.fault_codes) {
+    const params = { brand: row.brand, codeSlug: row.code_slug };
+    const html = renderToStaticMarkup(await detail.default({ params: Promise.resolve(params) }));
+    const [article, faq] = structuredData(html);
+    const [meaning, emergency] = faq.mainEntity.map(item => item.acceptedAnswer.text);
+    assert.match(emergency, /outside to fresh air.*911/);
+    assert.ok(html.indexOf("Call 911") < html.indexOf("What to share with a technician"));
+    assert.doesNotMatch(html, /cycle (?:the )?breaker|open (?:the )?gas valve|disconnect power|OEM Part Cost/i);
+    if (row.oem_citation) {
+      verified++;
+      const [name, url] = row.oem_citation.split("|");
+      assert.ok(row.board_family && meaning.includes(row.board_family) && meaning.includes(row.meaning));
+      assert.equal(new URL(url).protocol, "https:");
+      assert.equal(article.citation.name, name);
+      assert.equal(article.citation.url, new URL(url).href);
+    } else {
+      assert.equal(row.board_family, null);
+      assert.equal(article.citation, undefined);
+      assert.match(html, /Meaning unconfirmed/);
+      assert.match(meaning, /haven’t confirmed/);
+    }
+  }
+  assert.ok(verified >= 217);
+});
+
+test("a malformed source link cannot turn unverified content into a cited diagnosis", async () => {
+  const catalog = structuredClone(seed);
+  const row = catalog.fault_codes[0];
+  row.oem_citation = "Manual|javascript:alert(1)";
+  const html = await render(FAULT_PAGE, { brand: row.brand, codeSlug: row.code_slug }, catalog);
+  assert.equal(structuredData(html)[0].citation, undefined);
+  assert.match(html, /Meaning unconfirmed/);
+  assert.doesNotMatch(html, /javascript:alert/);
 });

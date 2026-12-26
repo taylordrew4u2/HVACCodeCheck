@@ -5,24 +5,24 @@ import { jsonLd, serviceLabel, zipPrefixLabel } from "@/lib/format";
 import { listAllCityBenchmarks } from "@/lib/supabase";
 
 export const metadata: Metadata = {
-  title: "Regional HVAC Replacement Cost Benchmarks (Installed Ranges)",
+  title: "Regional HVAC Replacement Cost Examples and Quote Checklist",
   description:
-    "Installed residential Central AC, Gas Furnace, and Heat Pump replacement price ranges across 20 US metro benchmarks, local cost drivers, and scope checklist.",
+    "Explore illustrative planning ranges for central AC, gas furnaces and heat pumps across all 50 states and DC. Services vary by ZIP prefix.",
   alternates: { canonical: "/costs" },
 };
 
 const SERVICE_GROUPS = [
   {
     slug: "ac-replacement",
-    summary: "Standard split or rooftop package cooling change-outs before major duct redesign or main panel upgrades.",
+    summary: "Does the bid cover the indoor coil, outdoor unit and refrigerant lines?",
   },
   {
     slug: "furnace-replacement",
-    summary: "High-efficiency condensing and standard gas furnace replacements including venting, combustion, and altitude/NOx rules.",
+    summary: "Does the bid include any venting or drainage changes the new furnace needs?",
   },
   {
     slug: "heat-pump-install",
-    summary: "Ducted inverter, cold-climate, and dual-fuel heat pump installations with local utility and AHRI matching considerations.",
+    summary: "How much heat can this model deliver on cold days, and does the bid include backup heat?",
   },
 ] as const;
 
@@ -36,8 +36,7 @@ export default async function RegionalCostsDirectoryPage() {
     "@type": "CollectionPage",
     name: "Regional HVAC Replacement Cost Benchmarks",
     url: `${siteUrl}/costs`,
-    description:
-      "Installed residential Central AC, Gas Furnace, and Heat Pump replacement cost benchmarks and local code drivers across 20 US metro areas.",
+    description: metadata.description,
   };
 
   return (
@@ -53,7 +52,7 @@ export default async function RegionalCostsDirectoryPage() {
           Regional HVAC Replacement Cost Benchmarks
         </h1>
         <p className="max-w-3xl text-sm text-slate-600 sm:text-base">
-          Review typical installed price ranges for standard residential equipment change-outs by metro area and job type, along with the local climate, altitude, and building-code factors that move quotes.
+          Browse {cities.length} illustrative planning examples across all 50 states and Washington, DC. These ranges assume standard residential installations and exclude major ductwork and electrical panel upgrades. We have no verified local bid data behind these figures. Use the questions below to compare written quotes.
         </p>
       </div>
 
@@ -65,7 +64,7 @@ export default async function RegionalCostsDirectoryPage() {
         return (
           <section key={group.slug} id={group.slug} className="space-y-4">
             <div>
-              <h2 className="text-2xl font-bold text-slate-900">{serviceLabel(group.slug)}</h2>
+              <h2 className="text-2xl font-bold text-slate-900">{serviceLabel(group.slug)} ({rows.length} examples)</h2>
               <p className="mt-1 text-sm text-slate-600">{group.summary}</p>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -78,7 +77,7 @@ export default async function RegionalCostsDirectoryPage() {
                     className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-slate-900"
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="text-lg font-bold text-slate-950">
                           {city.city_display}, {city.state_display}
                         </h3>
@@ -90,11 +89,11 @@ export default async function RegionalCostsDirectoryPage() {
                         ${city.range_low_usd.toLocaleString()} &ndash; ${city.range_high_usd.toLocaleString()}
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        Midpoint benchmark: ${midpoint.toLocaleString()}
+                        Range midpoint ${midpoint.toLocaleString()}
                       </p>
                     </div>
                     {city.key_price_drivers[0] && (
-                      <p className="mt-3 line-clamp-2 border-t border-slate-100 pt-2.5 text-xs text-slate-600">
+                      <p className="mt-3 border-t border-slate-100 pt-2.5 text-xs text-slate-600">
                         {city.key_price_drivers[0]}
                       </p>
                     )}

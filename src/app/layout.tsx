@@ -5,11 +5,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL("https://hvaccodecheck.com"),
   title: {
-    default: "HVACCodeCheck — Furnace & AC Error Code Lookup + Quote Checklist",
+    default: "HVACCodeCheck — Furnace, AC & Mini-Split Error Code Lookup + Quote Checklist",
     template: "%s | HVACCodeCheck",
   },
   description:
-    "Decode Carrier, Trane, Goodman, Lennox, Rheem, and York HVAC control board error codes and audit contractor replacement quotes for hidden scope and warranty gaps.",
+    "Look up 240 HVAC codes and indicator patterns across 10 brands. Compare written quotes with planning examples for all 50 states and DC.",
   alternates: { canonical: "/" },
   openGraph: {
     siteName: "HVACCodeCheck",
@@ -47,7 +47,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <a href="/sitemap.xml" className="hover:underline">XML Sitemap</a>
             </div>
             <p>
-              <strong>Safety &amp; Independence Notice:</strong> HVACCodeCheck.com is an independent homeowner reference and scope-comparison utility—not affiliated with Carrier, Trane, Goodman, Lennox, Rheem, or York, and not a substitute for a licensed HVAC/R or electrical contractor. Always disconnect power and shut off gas before opening equipment panels.
+              <strong>Safety notice.</strong> HVACCodeCheck is independent of equipment manufacturers. Leave panels closed and repairs to a licensed technician. If you suspect a gas leak or a carbon monoxide alarm sounds, leave immediately. Avoid switches and call 911 from a safe location outside.
             </p>
             <p>&copy; {new Date().getFullYear()} HVACCodeCheck.com. All rights reserved.</p>
           </div>

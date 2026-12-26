@@ -18,8 +18,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!row) return {};
   const svcTitle = serviceLabel(row.service_type);
   return {
-    title: `${svcTitle} Cost in ${row.city_display}, ${row.state_display} (Installed Range & Quote Checklist)`,
-    description: `Typical installed ${svcTitle.toLowerCase()} range in ${row.city_display}, ${row.state_display} ($${row.range_low_usd.toLocaleString()}–$${row.range_high_usd.toLocaleString()}), local code/climate cost drivers, and replacement quote checklist.`,
+    title: `${svcTitle} Cost Example for ${row.city_display}, ${row.state_display}`,
+    description: `Explore an illustrative ${svcTitle} planning range for ${row.city_display}, ${row.state_display}. Compare written bids with a checklist and questions for installers.`,
     alternates: { canonical: `/costs/${row.service_type}/${row.state_slug}/${row.city_slug}` },
   };
 }
@@ -43,6 +43,9 @@ export default async function CityCostPage({ params }: Props) {
   );
   const related = [...sameCityOtherService, ...sameStateOtherCity].slice(0, 6);
 
+  const rangeQuestion = "What does this planning range cover?";
+  const rangeAnswer = `This illustrative range of $${row.range_low_usd.toLocaleString()} to $${row.range_high_usd.toLocaleString()} assumes a standard residential installation. It excludes major ductwork and electrical panel upgrades. We have no verified local bid data behind these figures.`;
+  const installerQuestion = `What should I ask installers in ${row.city_display}?`;
   const structuredData = [
     {
       "@context": "https://schema.org",
@@ -50,15 +53,15 @@ export default async function CityCostPage({ params }: Props) {
       mainEntity: [
         {
           "@type": "Question",
-          name: `How much does ${svcTitle.toLowerCase()} cost in ${row.city_display}, ${row.state_display}?`,
+          name: rangeQuestion,
           acceptedAnswer: {
             "@type": "Answer",
-            text: `Standard residential ${svcTitle.toLowerCase()} installations in ${row.city_display}, ${row.state_display} (ZIP prefixes ${zipPrefixLabel(row.zip_prefixes)}) typically range from $${row.range_low_usd.toLocaleString()} to $${row.range_high_usd.toLocaleString()}, with a midpoint around $${midpoint.toLocaleString()}, before major ductwork rebuilds or main electrical panel upgrades.`,
+            text: rangeAnswer,
           },
         },
         {
           "@type": "Question",
-          name: `What local factors affect HVAC replacement quotes in ${row.city_display}?`,
+          name: installerQuestion,
           acceptedAnswer: {
             "@type": "Answer",
             text: row.key_price_drivers.join(" "),
@@ -77,30 +80,32 @@ export default async function CityCostPage({ params }: Props) {
         <span className="font-semibold text-slate-800">{row.city_display}, {row.state_display} ({serviceShortLabel(row.service_type)})</span>
       </nav>
       <header className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold uppercase text-amber-900">
-          Regional Price Benchmark &bull; ZIP Prefixes {zipPrefixLabel(row.zip_prefixes)}
+        <span className="inline-block rounded-lg bg-amber-100 px-3 py-1 text-xs font-bold uppercase text-amber-900">
+          ZIP Prefixes {zipPrefixLabel(row.zip_prefixes)}
         </span>
-        <h1 className="mt-3 text-3xl font-extrabold text-slate-950">{svcTitle} Cost in {row.city_display}, {row.state_display}</h1>
-        <p className="mt-2 text-slate-600">
-          Standard residential change-outs in the {row.city_display} metro area generally fall within the installed range below before major ductwork rebuilds or main electrical service panel upgrades.
+        <h1 className="mt-3 text-3xl font-extrabold text-slate-950">{svcTitle} Cost Example for {row.city_display}, {row.state_display}</h1>
+        <p className="mt-2 text-sm text-slate-600">
+          ZIP matches use only the first three digits. These groups can include homes far from {row.city_display}. Available services vary by prefix.
         </p>
+        <h2 className="mt-5 text-xl font-bold text-slate-900">{rangeQuestion}</h2>
+        <p className="mt-2 text-slate-600">{rangeAnswer}</p>
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded-xl bg-slate-50 p-4">
-            <p className="text-xs font-semibold uppercase text-slate-500">Entry / Builder-Tier Swap</p>
+            <p className="text-xs font-semibold uppercase text-slate-500">Lower end</p>
             <p className="mt-1 text-2xl font-extrabold text-slate-900">${row.range_low_usd.toLocaleString()}</p>
           </div>
           <div className="rounded-xl border border-amber-300 bg-amber-50 p-4">
-            <p className="text-xs font-semibold uppercase text-amber-900">Mid-Range Two-Stage / Midpoint</p>
+            <p className="text-xs font-semibold uppercase text-amber-900">Range midpoint</p>
             <p className="mt-1 text-2xl font-extrabold text-slate-950">${midpoint.toLocaleString()}</p>
           </div>
           <div className="rounded-xl bg-slate-50 p-4">
-            <p className="text-xs font-semibold uppercase text-slate-500">Variable-Speed / Complex Scope</p>
-            <p className="mt-1 text-2xl font-extrabold text-slate-950">${row.range_high_usd.toLocaleString()}+</p>
+            <p className="text-xs font-semibold uppercase text-slate-500">Upper end</p>
+            <p className="mt-1 text-2xl font-extrabold text-slate-950">${row.range_high_usd.toLocaleString()}</p>
           </div>
         </div>
       </header>
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h2 className="text-xl font-bold text-slate-900">Local Factors That Move Quotes in {row.city_display}</h2>
+        <h2 className="text-xl font-bold text-slate-900">{installerQuestion}</h2>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-slate-700">
           {row.key_price_drivers.map((driver, idx) => <li key={idx}>{driver}</li>)}
         </ul>
@@ -112,7 +117,7 @@ export default async function CityCostPage({ params }: Props) {
             Have a written {row.city_display} HVAC estimate in hand?
           </h2>
           <p className="mt-1 text-sm text-slate-700">
-            Enter your quote&apos;s job type, total price, ZIP code, and written scope items to build a private report link with {row.city_display} benchmark context. No document file, name, or email required.
+            Enter your job type and scope details to create a private report. If your ZIP prefix and job type match an example, the report includes an illustrative planning range.
           </p>
           <Link
             href="/quote-check/audit"
@@ -126,7 +131,7 @@ export default async function CityCostPage({ params }: Props) {
       {related.length > 0 && (
         <section className="space-y-3">
           <h2 className="text-lg font-bold text-slate-900">
-            Related {row.state_display} HVAC Replacement Benchmarks
+            Related {row.state_display} HVAC Cost Examples
           </h2>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {related.map((b) => (

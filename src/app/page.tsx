@@ -3,23 +3,69 @@ import { CodeSearch } from "@/components/CodeSearch";
 import { QuoteChecklist } from "@/components/QuoteChecklist";
 import { BRAND_CATALOG, serviceLabel, serviceShortLabel } from "@/lib/format";
 import { listAllCityBenchmarks, listAllFaultCodes } from "@/lib/supabase";
+import type { CityCostBenchmark } from "@/lib/types";
+
+function selectFeaturedMetros(cities: CityCostBenchmark[], limit = 18): CityCostBenchmark[] {
+  const preferredSlugs = [
+    "new-york-city",
+    "los-angeles",
+    "chicago",
+    "dallas",
+    "houston",
+    "phoenix",
+    "philadelphia",
+    "atlanta",
+    "miami",
+    "boston",
+    "seattle",
+    "denver",
+    "san-francisco",
+    "detroit",
+    "minneapolis",
+    "charlotte",
+    "boise",
+    "salt-lake-city",
+  ];
+  const picked: CityCostBenchmark[] = [];
+  const seenCities = new Set<string>();
+
+  for (const slug of preferredSlugs) {
+    const match = cities.find((c) => c.city_slug === slug && !seenCities.has(`${c.state_slug}/${c.city_slug}`));
+    if (match) {
+      picked.push(match);
+      seenCities.add(`${match.state_slug}/${match.city_slug}`);
+    }
+    if (picked.length >= limit) return picked;
+  }
+
+  for (const c of cities) {
+    const key = `${c.state_slug}/${c.city_slug}`;
+    if (!seenCities.has(key)) {
+      picked.push(c);
+      seenCities.add(key);
+    }
+    if (picked.length >= limit) break;
+  }
+  return picked;
+}
 
 export default async function HomePage() {
   const [codes, cities] = await Promise.all([listAllFaultCodes(), listAllCityBenchmarks()]);
   const typedReportsEnabled = process.env.ENABLE_TYPED_REPORTS === "true";
+  const featuredCities = selectFeaturedMetros(cities, 18);
 
   return (
     <div className="space-y-12">
       <section className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start">
         <div className="space-y-4 lg:col-span-6">
           <span className="inline-block rounded-full bg-slate-200 px-3 py-1 text-xs font-bold uppercase tracking-wider text-slate-700">
-            OEM Control Board Lookup + Scope Auditor
+            {codes.length} code guides &bull; Cost examples for all 50 states and DC
           </span>
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
-            Decode Blinking Furnace &amp; AC Error Codes Before Paying for a $14,000 Swap
+            What does the code on your HVAC system mean?
           </h1>
           <p className="text-base text-slate-600">
-            Look up exact LED blink patterns across major residential HVAC control boards, verify whether a fault is a $20 filter restriction or a critical gas-valve lockout, and audit replacement estimates for missing permits and warranty traps.
+            Search {BRAND_CATALOG.length} HVAC brands by code or blink pattern. Match the result to your model, see what to tell a technician and check what a replacement quote includes.
           </p>
           <div className="flex flex-wrap gap-2 pt-2">
             {BRAND_CATALOG.map((b) => (
@@ -28,7 +74,7 @@ export default async function HomePage() {
                 href={`/codes/${b.slug}`}
                 className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-800 hover:border-slate-900"
               >
-                {b.name} Codes &rarr;
+                {b.shortName} Codes &rarr;
               </Link>
             ))}
           </div>
@@ -52,7 +98,7 @@ export default async function HomePage() {
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-2xl font-bold text-slate-900">Browse by HVAC Manufacturer</h2>
           <Link href="/codes" className="text-sm font-semibold text-slate-700 underline underline-offset-2 hover:text-slate-950">
-            Open full code directory &rarr;
+            Open full {codes.length}-code directory &rarr;
           </Link>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -84,13 +130,14 @@ export default async function HomePage() {
 
       <section id="costs" className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-2xl font-bold text-slate-900">Regional HVAC Replacement Cost Benchmarks</h2>
+          <h2 className="text-2xl font-bold text-slate-900">HVAC Replacement Cost Examples</h2>
           <Link href="/costs" className="text-sm font-semibold text-slate-700 underline underline-offset-2 hover:text-slate-950">
-            Compare all {cities.length} regional benchmarks &rarr;
+            Browse {cities.length} planning examples by ZIP &rarr;
           </Link>
         </div>
+        <p className="text-sm text-slate-600">These illustrative ranges help you plan a budget. Ask local installers for current prices for your home.</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {cities.map((city) => (
+          {featuredCities.map((city) => (
             <Link
               key={city.id}
               href={`/costs/${city.service_type}/${city.state_slug}/${city.city_slug}`}
@@ -103,7 +150,7 @@ export default async function HomePage() {
                 {city.city_display}, {city.state_display} &mdash; {serviceShortLabel(city.service_type)}
               </h3>
               <p className="mt-1 text-sm text-slate-600">
-                Typical installed range: ${city.range_low_usd.toLocaleString()} &ndash; ${city.range_high_usd.toLocaleString()}
+                Example range of ${city.range_low_usd.toLocaleString()} &ndash; ${city.range_high_usd.toLocaleString()}
               </p>
             </Link>
           ))}

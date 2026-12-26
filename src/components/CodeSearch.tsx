@@ -74,7 +74,7 @@ export function CodeSearch({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="e.g. Code 33, E250, 5 blinks, flame sensor, pressure switch"
+              placeholder="e.g. Code 33, E250, U4, 5 blinks, flame sensor, pressure switch"
               className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
             />
           </div>
@@ -86,7 +86,7 @@ export function CodeSearch({
                 onChange={(e) => setBrand(e.target.value)}
                 className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 focus:border-slate-900 focus:outline-none"
               >
-                <option value="all">All 6 brands</option>
+                <option value="all">All {BRAND_CATALOG.length} brands</option>
                 {BRAND_CATALOG.map((b) => (
                   <option key={b.slug} value={b.slug}>
                     {b.name}
@@ -116,8 +116,8 @@ export function CodeSearch({
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600" aria-live="polite">
           <span>
             {isFiltering || defaultShowAll
-              ? `Showing ${filtered.length} of ${codes.length} OEM diagnostic codes`
-              : `Showing 12 common fault lookups across all 6 brands (${codes.length} total in catalog)`}
+              ? `Showing ${filtered.length} of ${codes.length} code guides`
+              : `Showing ${filtered.length} common fault lookups across all ${BRAND_CATALOG.length} brands (${codes.length} total in catalog)`}
           </span>
           {isFiltering ? (
             <button
@@ -155,15 +155,15 @@ export function CodeSearch({
                       {brandShortLabel(c.brand)} &bull; {equipmentLabel(c.equipment_type)}
                     </span>
                     <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold normal-case ${sev.pillCls}`}>
-                      {sev.shortLabel}
+                      {c.board_family ? c.severity === "diy_safe" ? "Operating status" : sev.shortLabel : "Model match needed"}
                     </span>
                   </div>
                   <p className="mt-1.5 font-bold text-slate-950">
-                    Code {c.code_display}: {c.meaning}
+                    {c.code_display} &mdash; {c.meaning}
                   </p>
                 </div>
                 {c.board_family && (
-                  <p className="mt-2 text-xs text-slate-500">Board: {c.board_family}</p>
+                  <p className="mt-2 text-xs text-slate-500">{c.board_family}</p>
                 )}
               </Link>
             );

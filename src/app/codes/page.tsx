@@ -5,9 +5,9 @@ import { BRAND_CATALOG, jsonLd } from "@/lib/format";
 import { listAllFaultCodes } from "@/lib/supabase";
 
 export const metadata: Metadata = {
-  title: "HVAC Furnace, AC & Heat Pump Error Codes by Brand",
+  title: "HVAC Furnace, AC & Mini-Split Error Codes by Brand (240 Guides)",
   description:
-    "Search and decode 60+ residential HVAC control board error codes and LED blink patterns across Carrier, Trane, Goodman, Lennox, Rheem, and York.",
+    "Look up 240 residential HVAC control board error codes, LED blink patterns, and ductless inverter alerts across Carrier, Trane, Goodman, Lennox, Rheem, York, Mitsubishi, Daikin, Fujitsu, and Bosch.",
   alternates: { canonical: "/codes" },
 };
 
@@ -22,7 +22,7 @@ export default async function AllCodesDirectoryPage() {
     name: "HVAC Control Board Error Code & LED Blink Directory",
     url: `${siteUrl}/codes`,
     description:
-      "Diagnostic lookup directory for Carrier, Trane, Goodman, Lennox, Rheem, and York residential furnaces, air conditioners, heat pumps, and mini-splits.",
+      "Diagnostic lookup directory for Carrier, Trane, Goodman, Lennox, Rheem, York, Mitsubishi Electric, Daikin, Fujitsu Halcyon, and Bosch residential furnaces, air conditioners, heat pumps, and mini-splits.",
   };
 
   return (
@@ -38,7 +38,7 @@ export default async function AllCodesDirectoryPage() {
           HVAC Control Board Error Codes &amp; LED Blink Directory
         </h1>
         <p className="max-w-3xl text-sm text-slate-600 sm:text-base">
-          Search by status code, flash count, or symptom below, or open a manufacturer chart to check safety lockout levels, non-invasive homeowner checks, and typical OEM part ranges.
+          Search {codes.length} codes and indicator patterns from {BRAND_CATALOG.length} manufacturers. Check the model and display on each result. Entries without a confirmed manual match explain which details to take to a technician.
         </p>
       </div>
 
